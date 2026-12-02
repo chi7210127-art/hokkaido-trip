@@ -70,6 +70,10 @@
 .expense-person input[hidden]{display:none}
 #expense-balance{color:var(--green);font-weight:700}
 .expense-summary-note{margin:4px 0;color:var(--muted);font-size:14px}
+.ledger-debts li .repayment-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.repayment-actions .soft{padding:4px 8px}
+#repayment-list{margin:0;padding:0 12px}
+#repayment-history[hidden]{display:none}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
 <main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button><button type="button" id="show-hotel" aria-controls="hotel-view" aria-pressed="false">住宿資訊</button><button type="button" id="show-wishes" aria-controls="wish-view" aria-pressed="false">想吃・想買</button><button type="button" id="show-expenses" aria-controls="expense-view" aria-pressed="false">記帳</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
@@ -107,12 +111,22 @@
     <section class="ledger-section" aria-labelledby="expense-debt-heading">
       <h3 id="expense-debt-heading">誰欠誰</h3><p id="expense-pending" class="ledger-pending" hidden></p>
       <ul id="expense-debts" class="ledger-debts"></ul>
+      <details id="repayment-history" class="expense-person-group" hidden>
+        <summary>還款紀錄</summary><ul id="repayment-list" class="ledger-debts"></ul>
+      </details>
     </section>
     <section class="ledger-section" aria-labelledby="expense-detail-heading">
       <h3 id="expense-detail-heading">支出明細</h3><div id="expense-list"></div>
     </section>
   </div>
 </section></main>
+<dialog id="repayment-editor" aria-labelledby="repayment-heading"><form id="repayment-form">
+  <h2 id="repayment-heading">記錄還款</h2>
+  <p id="repayment-description"></p>
+  <label>本次已還金額<input name="amount" type="number" min="1" step="1" inputmode="numeric" required></label>
+  <p id="repayment-error" role="status"></p>
+  <div class="form-actions"><button type="submit" class="primary">儲存還款</button><button type="button" id="repayment-cancel" class="soft">取消</button></div>
+</form></dialog>
 <dialog id="expense-editor" aria-labelledby="expense-editor-title"><form id="expense-form">
   <h2 id="expense-editor-title">新增支出</h2>
   <label>日期<input name="expense_date" type="date" required></label>
@@ -1175,6 +1189,12 @@ const expenseGrid=document.querySelector('#expense-content');
 const expenseSubmit=expenseForm.querySelector('[type=submit]');
 const expenseNumber=new Intl.NumberFormat('zh-TW');
 let expenseRows=[],expenseEditing=null,expenseLoading=false,expenseSaving=false,expenseMutation=0;
+let repaymentRows=[],repaymentsReady=false,repaymentDraft=null;
+const repaymentEditor=document.querySelector('#repayment-editor');
+const repaymentForm=document.querySelector('#repayment-form');
+const repaymentError=document.querySelector('#repayment-error');
+const repaymentSubmit=repaymentForm.querySelector('[type=submit]');
+const repaymentDate=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',dateStyle:'medium'});
 
 function readExpenseAmounts(record){
   return Object.entries(record??{}).filter(([name,amount])=>
@@ -1209,8 +1229,14 @@ function expenseTotals(rows){
   return {all,people};
 }
 
-function expenseDebts(rows){
+function expenseDebts(rows,repayments=[]){
   const pairs=new Map();
+  const add=(from,to,currency,amount)=>{
+    const [first,second]=from<to?[from,to]:[to,from];
+    const key=JSON.stringify([first,second]);
+    if(!pairs.has(key))pairs.set(key,{first,second,JPY:0n,TWD:0n});
+    pairs.get(key)[currency]+=from===first?amount:-amount;
+  };
   for(const row of rows){
     const {payments,shares}=expenseLines(row);
     if(expenseSum(payments)!==expenseSum(shares))continue;
@@ -1225,15 +1251,15 @@ function expenseDebts(rows){
       const [from,owed]=debtors[i];
       const [to,credit]=creditors[j];
       const amount=owed<credit?owed:credit;
-      const [first,second]=from<to?[from,to]:[to,from];
-      const key=JSON.stringify([first,second]);
-      if(!pairs.has(key))pairs.set(key,{first,second,JPY:0n,TWD:0n});
-      pairs.get(key)[row.currency]+=from===first?amount:-amount;
+      add(from,to,row.currency,amount);
       debtors[i][1]-=amount;
       creditors[j][1]-=amount;
       if(debtors[i][1]===0n)i++;
       if(creditors[j][1]===0n)j++;
     }
+  }
+  for(const repayment of repayments){
+    add(repayment.paid_by,repayment.paid_to,repayment.currency,-BigInt(repayment.amount));
   }
   const debts=[];
   for(const pair of pairs.values()){
@@ -1314,7 +1340,7 @@ function renderExpensePeople(target,paid,costs,transfers){
 
 function renderExpenses(){
   const {all,people}=expenseTotals(expenseRows);
-  const debts=expenseDebts(expenseRows);
+  const debts=expenseDebts(expenseRows,repaymentRows);
   document.querySelector('#expense-jpy').textContent='¥'+expenseNumber.format(all.JPY);
   document.querySelector('#expense-twd').textContent='NT$'+expenseNumber.format(all.TWD);
   renderExpensePeople(document.querySelector('#expense-people'),people,expenseOwnCosts(expenseRows),expenseTransfers(debts));
@@ -1329,14 +1355,26 @@ function renderExpenses(){
   const debtList=document.querySelector('#expense-debts');
   debtList.replaceChildren();
   for(const debt of debts){
-    const row=el('li','');
-    const amounts=[];
-    if(debt.JPY)amounts.push('¥'+expenseNumber.format(debt.JPY));
-    if(debt.TWD)amounts.push('NT$'+expenseNumber.format(debt.TWD));
-    row.append(el('span',debt.from+' 還給 '+debt.to),el('strong',amounts.join(' · ')));
-    debtList.append(row);
+    for(const currency of ['JPY','TWD']){
+      if(!debt[currency])continue;
+      const row=el('li','');
+      const actions=el('div','');
+      actions.className='repayment-actions';
+      actions.append(el('strong',repaymentMoney(currency,debt[currency])));
+      if(repaymentsReady){
+        const button=el('button','記錄還款');
+        button.type='button';
+        button.className='soft';
+        button.setAttribute('aria-label',debt.from+'還給'+debt.to+'的還款');
+        button.onclick=()=>openRepayment(debt,currency);
+        actions.append(button);
+      }
+      row.append(el('span',debt.from+' 還給 '+debt.to),actions);
+      debtList.append(row);
+    }
   }
   if(!debts.length)debtList.append(el('li','目前沒有待還款項。'));
+  renderRepayments();
   renderExpenseDetails(list,expenseRows);
 }
 
@@ -1407,40 +1445,121 @@ function renderExpenseDetails(list,rows){
   }
 }
 
+function repaymentMoney(currency,amount){
+  return (currency==='JPY'?'¥':'NT$')+expenseNumber.format(amount);
+}
+
+function renderRepayments(){
+  const history=document.querySelector('#repayment-history');
+  const list=document.querySelector('#repayment-list');
+  history.hidden=!repaymentRows.length;
+  list.replaceChildren();
+  for(const entry of [...repaymentRows].sort((a,b)=>b.created_at.localeCompare(a.created_at))){
+    const row=el('li','');
+    row.append(el('span',repaymentDate.format(new Date(entry.created_at))+' · '+entry.paid_by+' 還給 '+entry.paid_to),
+      el('strong',repaymentMoney(entry.currency,entry.amount)));
+    list.append(row);
+  }
+}
+
+function currentRepaymentNet(from,to,currency){
+  return repaymentRows.reduce((sum,row)=>{
+    if(row.currency!==currency)return sum;
+    if(row.paid_by===from&&row.paid_to===to)return sum+BigInt(row.amount);
+    if(row.paid_by===to&&row.paid_to===from)return sum-BigInt(row.amount);
+    return sum;
+  },0n);
+}
+
+function openRepayment(debt,currency){
+  if(!member||!repaymentsReady||expenseSaving)return;
+  const due=debt[currency];
+  repaymentDraft={id:crypto.randomUUID(),from:debt.from,to:debt.to,currency,
+    expectedNet:currentRepaymentNet(debt.from,debt.to,currency),due};
+  const input=repaymentForm.elements.namedItem('amount');
+  input.max=String(due>999999999n?999999999n:due);
+  input.value=input.max;
+  document.querySelector('#repayment-description').textContent=debt.from+' 還給 '+debt.to+' · 剩餘 '+repaymentMoney(currency,due);
+  repaymentError.textContent='';
+  repaymentEditor.showModal();
+}
+
+document.querySelector('#repayment-cancel').onclick=()=>repaymentEditor.close();
+repaymentEditor.addEventListener('close',()=>void loadExpenses());
+repaymentForm.onsubmit=async event=>{
+  event.preventDefault();
+  const user=member?.id;
+  if(!user||expenseSaving||!repaymentDraft||!repaymentForm.reportValidity())return;
+  const {id,from,to,currency,expectedNet,due}=repaymentDraft;
+  const amount=Number(repaymentForm.elements.namedItem('amount').value);
+  if(!Number.isSafeInteger(amount)||amount<1||BigInt(amount)>due)return;
+  expenseSaving=true;
+  expenseMutation++;
+  repaymentSubmit.disabled=true;
+  repaymentError.textContent='';
+  try{
+    const {data,error}=await api.rpc('hokkaido_record_repayment',{
+      p_id:id,p_from:from,p_to:to,p_currency:currency,p_amount:amount,p_expected_net:String(expectedNet)
+    });
+    if(member?.id!==user)return;
+    if(error||!data){
+      repaymentError.textContent=error?.code==='40001'?'還款紀錄已更新，請關閉這個視窗，重新開啟後再記錄。':'還款未能確認，請再按一次儲存。';
+      return;
+    }
+    repaymentRows=repaymentRows.filter(row=>row.id!==data.id);
+    repaymentRows.push(data);
+    repaymentEditor.close();
+    renderExpenses();
+    expenseStatus.textContent='已記錄還款。';
+  }catch{
+    if(member?.id===user)repaymentError.textContent='連線中斷，請再按一次儲存確認結果。';
+  }finally{expenseSaving=false;repaymentSubmit.disabled=false;}
+  void loadExpenses();
+};
+
+async function readLedgerRows(table){
+  const rows=[];
+  let cursor=null;
+  while(true){
+    let query=api.from(table).select('*').order('id').limit(500);
+    if(cursor)query=query.gt('id',cursor);
+    const {data,error}=await query;
+    if(error)return {error};
+    if(!data.length)return {rows};
+    rows.push(...data);
+    cursor=data.at(-1).id;
+  }
+}
+
 async function loadExpenses(){
   const user=member?.id;
   expenseAdd.hidden=!user;
   if(!user){
     expenseGrid.hidden=true;
     expenseRows=[];
+    repaymentRows=[];
+    repaymentsReady=false;
     renderExpenses();
     expenseStatus.textContent='請用有行程編輯權限的旅伴帳號登入。';
     if(expenseEditor.open)expenseEditor.close();
+    if(repaymentEditor.open)repaymentEditor.close();
     return;
   }
-  if(expenseView.hidden||expenseLoading||expenseSaving||expenseEditor.open)return;
+  if(expenseView.hidden||expenseLoading||expenseSaving||expenseEditor.open||repaymentEditor.open)return;
   expenseLoading=true;
   const mutation=expenseMutation;
   try{
-    const rows=[];
-    let cursor=null;
-    while(true){
-      let query=api.from('hokkaido_expenses').select('*').order('id').limit(500);
-      if(cursor)query=query.gt('id',cursor);
-      const {data,error}=await query;
-      if(member?.id!==user)return;
-      if(error){
-        expenseStatus.textContent='無法讀取記帳。請確認已執行記帳 SQL，稍後重試。';
-        return;
-      }
-      rows.push(...data);
-      if(!data.length)break;
-      cursor=data.at(-1).id;
+    const [expenses,repayments]=await Promise.all([readLedgerRows('hokkaido_expenses'),readLedgerRows('hokkaido_repayments')]);
+    if(member?.id!==user||expenseSaving||expenseEditor.open||repaymentEditor.open||expenseMutation!==mutation)return;
+    if(expenses.error){
+      expenseStatus.textContent='無法讀取記帳，請稍後重試。';
+      return;
     }
-    if(expenseSaving||expenseEditor.open||expenseMutation!==mutation)return;
-    expenseRows=rows.filter(row=>row.archived!==true);
+    expenseRows=expenses.rows.filter(row=>row.archived!==true);
+    repaymentsReady=!repayments.error;
+    if(repaymentsReady)repaymentRows=repayments.rows;
+    expenseStatus.textContent=repaymentsReady?'':'無法同步還款，暫時顯示上次讀到的還款紀錄。';
     expenseGrid.hidden=false;
-    expenseStatus.textContent='';
     renderExpenses();
   }finally{expenseLoading=false;}
 }
