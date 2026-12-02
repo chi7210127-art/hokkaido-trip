@@ -13,11 +13,11 @@
   dialog[open]{animation:itinerary-enter .2s ease-out}
   #timeline.day-enter{animation:itinerary-enter .24s ease-out}
 }
-.view-switch{display:flex;gap:8px;margin:0 0 16px;padding-bottom:10px;border-bottom:1px solid var(--line)}.view-switch button{border:1px solid var(--line);border-radius:9px;background:white;color:var(--green);padding:7px 14px;font-weight:700}.view-switch button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}#preparation-view{margin-top:0}#preparation-view[hidden],#itinerary-view[hidden]{display:none}
+.view-switch{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding-bottom:10px;border-bottom:1px solid var(--line)}.view-switch button{border:1px solid var(--line);border-radius:9px;background:white;color:var(--green);padding:7px 14px;font-weight:700}.view-switch button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}#preparation-view{margin-top:0}#preparation-view[hidden],#itinerary-view[hidden],#hotel-view[hidden]{display:none}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
-<main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><div class="layout"><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
-<aside class="panel"><h3>住宿</h3><p><a target="_blank" rel="noopener" href="https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA">KOKO HOTEL 札幌すすきの 2nd</a></p><h3>行程時間</h3><p>12/09 抵達新千歲前、12/14 抵達桃園後使用台灣時間。北海道行程使用日本時間。</p><h3>購物備忘</h3><p><a href="https://maps.app.goo.gl/8tzooDe1JxKBiri28?g_st=ic" target="_blank" rel="noopener">卡比雪夾</a></p><small>行程由登入的旅伴共同編輯。出發清單保存在各自的瀏覽器。</small><p id="storage" role="status"></p></aside></div></div><section class="panel trip" id="preparation-view" aria-labelledby="trip-heading" hidden>
+<main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button><button type="button" id="show-hotel" aria-controls="hotel-view" aria-pressed="false">住宿資訊</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><div class="layout"><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
+<aside class="panel"><h3>行程時間</h3><p>12/09 抵達新千歲前、12/14 抵達桃園後使用台灣時間。北海道行程使用日本時間。</p><h3>購物備忘</h3><p><a href="https://maps.app.goo.gl/8tzooDe1JxKBiri28?g_st=ic" target="_blank" rel="noopener">卡比雪夾</a></p><small>行程由登入的旅伴共同編輯。出發清單保存在各自的瀏覽器。</small><p id="storage" role="status"></p></aside></div></div><section class="panel trip" id="preparation-view" aria-labelledby="trip-heading" hidden>
 <h2 id="trip-heading">航班與出發準備</h2>
 <div class="flights">
 <article><h3>去程｜12/09（三）</h3><p><strong>AirAsia FD242</strong><br>07:30 桃園 TPE 出發 · 12:00 新千歲 CTS 抵達</p><p>手提 7 kg ＋託運 55 kg<br>手提 7 kg ＋託運 20 kg</p></article>
@@ -33,7 +33,7 @@
 <fieldset><legend>報到準備</legend><label><input type="checkbox" value="passport">護照</label><label><input type="checkbox" value="entry">日本入境簽證（依個人資格確認）</label><label><input type="checkbox" value="out-checkin">去程線上報到</label><label><input type="checkbox" value="return-checkin">回程線上報到</label></fieldset>
 <fieldset><legend>待辦事項</legend><label><input type="checkbox" value="daily">日常用品</label><label><input type="checkbox" value="insurance">旅行保險</label><label><input type="checkbox" value="esim">eSIM</label><label><input type="checkbox" value="out-taxi">去程計程車</label><label><input type="checkbox" value="return-taxi">回程計程車</label></fieldset>
 </div>
-</section></main>
+</section><section class="panel" id="hotel-view" aria-labelledby="hotel-heading" hidden><h2 id="hotel-heading">住宿資訊</h2><p><a target="_blank" rel="noopener" href="https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA">KOKO HOTEL 札幌すすきの 2nd</a></p></section></main>
 <dialog id="editor"><form id="form"><h2 id="form-title"></h2><label>行程名稱<input name="title" required maxlength="120"></label><label>時間（可留空）<input name="time" type="time"></label><label>地點或 Google 地圖連結<input name="place" maxlength="500"></label><label>預計停留／移動時間<input name="duration" maxlength="60" placeholder="例如 30 分鐘"></label><label>備註<textarea name="note" maxlength="1000" placeholder="交通方式、預留時間或待確認事項"></textarea></label><p id="edit-status" role="status"></p><div class="form-actions"><button class="primary" type="submit">儲存</button><button class="soft" type="button" id="cancel">取消</button><button class="soft danger" type="button" id="remove">刪除</button></div></form></dialog>
 <dialog id="copy-entry"><form id="copy-form"><h2>複製到其他天</h2><p id="copy-title"></p><label>目標日期<select id="copy-day" required></select></label><p id="copy-status" role="status"></p><div class="form-actions"><button type="submit" class="primary">複製並儲存</button><button type="button" class="soft" id="copy-cancel">取消</button></div></form></dialog><dialog id="login"><form id="auth-form"><h2>旅伴登入</h2><label>電子郵件<input name="email" type="email" autocomplete="username" required></label><label>密碼<input name="password" type="password" autocomplete="current-password" required></label><p id="auth-status" role="status"></p><div class="form-actions"><button class="primary" type="submit">登入</button><button class="soft" type="button" id="login-close">取消</button></div></form></dialog><dialog id="history"><h2>修改紀錄</h2><div id="history-list"></div><button class="soft" id="history-close">關閉</button></dialog><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script>
 const days=[
@@ -740,18 +740,20 @@ document.querySelector('#copy-form').onsubmit=async event=>{
   }
 };
 
-const itineraryView=document.querySelector('#itinerary-view');
-const preparationView=document.querySelector('#preparation-view');
-const itineraryToggle=document.querySelector('#show-itinerary');
-const preparationToggle=document.querySelector('#show-preparation');
-function showPreparation(isPreparation){
-  itineraryView.hidden=isPreparation;
-  preparationView.hidden=!isPreparation;
-  itineraryToggle.setAttribute('aria-pressed',String(!isPreparation));
-  preparationToggle.setAttribute('aria-pressed',String(isPreparation));
+const tripViews=[
+  ['#show-itinerary','#itinerary-view'],
+  ['#show-preparation','#preparation-view'],
+  ['#show-hotel','#hotel-view']
+].map(([button,view])=>[document.querySelector(button),document.querySelector(view)]);
+for(const [toggle] of tripViews){
+  toggle.onclick=()=>{
+    for(const [button,view] of tripViews){
+      const isActive=button===toggle;
+      view.hidden=!isActive;
+      button.setAttribute('aria-pressed',String(isActive));
+    }
+  };
 }
-itineraryToggle.onclick=()=>showPreparation(false);
-preparationToggle.onclick=()=>showPreparation(true);
 
 window.addEventListener('DOMContentLoaded',()=>void init());
 </script></body></html>
