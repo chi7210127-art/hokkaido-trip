@@ -636,6 +636,19 @@ document.querySelector('#history-button').onclick=async()=>{syncMenu.open=false;
         if(log.action==='move'){
           details.append(el('p','原順序：'+log.before_rows.map(entry=>entry[1]).join(' → ')));
           details.append(el('p','新順序：'+log.after_rows.map(entry=>entry[1]).join(' → ')));
+        }else if(log.action==='edit'&&log.before_rows.length===log.after_rows.length){
+          const fieldLabels=['時間','行程名稱','地點／地圖','備註','預計停留／移動時間'];
+          for(const [index,oldEntry] of log.before_rows.entries()){
+            const newEntry=log.after_rows[index];
+            const changes=fieldLabels.flatMap((label,field)=>{
+              const beforeValue=oldEntry[field]||'';
+              const afterValue=newEntry[field]||'';
+              return beforeValue===afterValue?[]:[label+'：'+(beforeValue||'未填')+' → '+(afterValue||'未填')];
+            });
+            if(!changes.length)continue;
+            if(oldEntry[1]!==log.title&&newEntry[1]!==log.title)details.append(el('strong',newEntry[1]||oldEntry[1]));
+            for(const change of changes)details.append(el('p',change));
+          }
         }else{
           const difference=(left,right)=>{
             const remaining=right.slice();
