@@ -24,13 +24,26 @@
 #wish-photo-large{display:block;max-width:100%;max-height:70dvh;object-fit:contain;margin:0 auto 12px}
 #wish-photo-preview[hidden],#wish-photo-remove[hidden]{display:none}
 #expense-view[hidden],#expense-add[hidden],#expense-content[hidden]{display:none}
-.expense-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 22px}
-.expense-totals div{background:#f2f8ff;border:1px solid var(--line);border-radius:10px;padding:12px}
-.expense-totals dd{margin:2px 0 0;font-weight:700;font-size:clamp(1rem,4vw,1.5rem);overflow-wrap:anywhere}
-.expense-table{overflow-x:auto;margin:8px 0 22px}
-.expense-table table{width:100%;border-collapse:collapse}
-.expense-table th,.expense-table td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
-.expense-table td{white-space:nowrap}
+.expense-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin:8px 0 24px;background:#d4e4f4;border:1px solid #d4e4f4;border-radius:16px;overflow:hidden}
+.expense-totals div{padding:14px;background:#edf6ff;min-width:0}
+.expense-totals dt{font-size:14px;color:var(--muted)}
+.expense-totals dd{margin:3px 0 0;color:var(--ink);font-weight:750;font-size:clamp(1.12rem,4vw,1.7rem);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ledger-section{margin-top:22px}
+.ledger-section>h3{font-size:1.18rem;margin:0 0 8px}
+.ledger-people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ledger-person{min-width:0;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#fff}
+.ledger-person>h4{margin:0;padding:9px 12px;font-size:1rem;background:#edf6ff;overflow-wrap:anywhere}
+.ledger-person table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.ledger-person th,.ledger-person td{padding:6px 8px;text-align:right;border-top:1px solid #e8eff8;overflow-wrap:anywhere}
+.ledger-person th:first-child{text-align:left;width:32%;padding-left:12px}
+.ledger-person thead{color:var(--muted)}
+.ledger-person .ledger-receive{color:#116455;background:#f2fbf8}
+.ledger-person .ledger-pay{color:#943f29;background:#fff8f4}
+.ledger-debts{list-style:none;margin:8px 0 0;padding:0}
+.ledger-debts li{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 12px;border-bottom:1px solid var(--line);padding:9px 2px;overflow-wrap:anywhere}
+.ledger-debts strong{color:var(--green);font-variant-numeric:tabular-nums}
+.ledger-pending{font-size:14px;color:#713d21;background:#fff4e9;border-radius:9px;padding:8px 10px}
+@media(max-width:610px){.ledger-people{grid-template-columns:1fr}.ledger-section{margin-top:18px}}
 .expense-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 0;border-top:1px solid var(--line);margin-top:8px}
 .expense-card h3,.expense-card p{grid-column:1;overflow-wrap:anywhere;margin:0}
 .expense-card p{color:var(--muted);font-size:14px}
@@ -79,15 +92,19 @@
   <div class="heading"><h2 id="expense-heading">記帳</h2><button class="primary" id="expense-add" type="button" hidden>＋ 新增支出</button></div>
   <p id="expense-status" role="status"></p>
   <div id="expense-content" hidden>
-    <dl class="expense-totals"><div><dt>日幣總額</dt><dd id="expense-jpy"></dd></div><div><dt>台幣總額</dt><dd id="expense-twd"></dd></div></dl>
-    <h3>每人應負擔</h3>
-    <p class="expense-summary-note">只計入分攤填齊的支出。</p>
-    <div class="expense-table"><table><thead><tr><th scope="col">旅伴</th><th scope="col">日幣 JPY</th><th scope="col">台幣 TWD</th></tr></thead><tbody id="expense-own-costs"></tbody></table></div>
-    <h3>每人代墊小計</h3>
-    <div class="expense-table"><table><thead><tr><th scope="col">付款人</th><th scope="col">日幣 JPY</th><th scope="col">台幣 TWD</th></tr></thead><tbody id="expense-people"></tbody></table></div>
-    <h3>誰欠誰</h3><p id="expense-pending" hidden></p>
-    <div class="expense-table"><table><thead><tr><th scope="col">誰欠</th><th scope="col">還給誰</th><th scope="col">日幣 JPY</th><th scope="col">台幣 TWD</th></tr></thead><tbody id="expense-debts"></tbody></table></div>
-    <h3>支出明細</h3><div id="expense-list"></div>
+    <dl class="expense-totals"><div><dt>已付總額 · 日幣</dt><dd id="expense-jpy"></dd></div><div><dt>已付總額 · 台幣</dt><dd id="expense-twd"></dd></div></dl>
+    <section class="ledger-section" aria-labelledby="expense-summary-heading">
+      <h3 id="expense-summary-heading">旅伴帳目</h3>
+      <p class="expense-summary-note">自己花費與應收、應付，依已分攤完成的支出計算。</p>
+      <div id="expense-people" class="ledger-people"></div>
+    </section>
+    <section class="ledger-section" aria-labelledby="expense-debt-heading">
+      <h3 id="expense-debt-heading">誰欠誰</h3><p id="expense-pending" class="ledger-pending" hidden></p>
+      <ul id="expense-debts" class="ledger-debts"></ul>
+    </section>
+    <section class="ledger-section" aria-labelledby="expense-detail-heading">
+      <h3 id="expense-detail-heading">支出明細</h3><div id="expense-list"></div>
+    </section>
   </div>
 </section></main>
 <dialog id="expense-editor" aria-labelledby="expense-editor-title"><form id="expense-form">
@@ -1239,23 +1256,62 @@ function expenseOwnCosts(rows){
   return costs;
 }
 
-function renderExpensePeople(target,people){
+function expenseTransfers(debts){
+  const transfers=new Map();
+  for(const debt of debts){
+    for(const [name,direction] of [[debt.from,'pay'],[debt.to,'receive']]){
+      if(!transfers.has(name))transfers.set(name,{pay:{JPY:0n,TWD:0n},receive:{JPY:0n,TWD:0n}});
+      const total=transfers.get(name)[direction];
+      total.JPY+=debt.JPY;
+      total.TWD+=debt.TWD;
+    }
+  }
+  return transfers;
+}
+
+function renderExpensePeople(target,paid,costs,transfers){
+  const zero={JPY:0n,TWD:0n};
   target.replaceChildren();
-  for(const [name,totals] of people){
-    const row=el('tr','');
-    const header=el('th',name);
-    header.scope='row';
-    row.append(header,el('td','¥'+expenseNumber.format(totals.JPY)),el('td','NT$'+expenseNumber.format(totals.TWD)));
-    target.append(row);
+  for(const name of new Set([...costs.keys(),...paid.keys(),...transfers.keys()])){
+    const card=el('article','');
+    card.className='ledger-person';
+    const table=el('table','');
+    table.setAttribute('aria-label',name+'的帳目');
+    const head=el('thead','');
+    const headRow=el('tr','');
+    for(const label of ['項目','日幣','台幣']){
+      const cell=el('th',label);
+      cell.scope='col';
+      headRow.append(cell);
+    }
+    head.append(headRow);
+    const body=el('tbody','');
+    for(const [label,value,style] of [
+      ['自己花費',costs.get(name),''],
+      ['先付',paid.get(name),''],
+      ['應收',transfers.get(name)?.receive,'ledger-receive'],
+      ['應付',transfers.get(name)?.pay,'ledger-pay']
+    ]){
+      const totals=value??zero;
+      const row=el('tr','');
+      row.className=style;
+      const header=el('th',label);
+      header.scope='row';
+      row.append(header,el('td','¥'+expenseNumber.format(totals.JPY)),el('td','NT$'+expenseNumber.format(totals.TWD)));
+      body.append(row);
+    }
+    table.append(head,body);
+    card.append(el('h4',name),table);
+    target.append(card);
   }
 }
 
 function renderExpenses(){
   const {all,people}=expenseTotals(expenseRows);
+  const debts=expenseDebts(expenseRows);
   document.querySelector('#expense-jpy').textContent='¥'+expenseNumber.format(all.JPY);
   document.querySelector('#expense-twd').textContent='NT$'+expenseNumber.format(all.TWD);
-  renderExpensePeople(document.querySelector('#expense-own-costs'),expenseOwnCosts(expenseRows));
-  renderExpensePeople(document.querySelector('#expense-people'),people);
+  renderExpensePeople(document.querySelector('#expense-people'),people,expenseOwnCosts(expenseRows),expenseTransfers(debts));
   const list=document.querySelector('#expense-list');
   list.replaceChildren();
   const pending=document.querySelector('#expense-pending');
@@ -1267,21 +1323,15 @@ function renderExpenses(){
   pending.textContent=pendingCount?'有 '+pendingCount+' 筆支出尚未分攤完，暫不列入欠款。':'';
   const debtList=document.querySelector('#expense-debts');
   debtList.replaceChildren();
-  for(const debt of expenseDebts(expenseRows)){
-    const row=el('tr','');
-    row.append(el('th',debt.from),el('td',debt.to),
-      el('td',debt.JPY?'¥'+expenseNumber.format(debt.JPY):'—'),
-      el('td',debt.TWD?'NT$'+expenseNumber.format(debt.TWD):'—'));
-    row.firstElementChild.scope='row';
+  for(const debt of debts){
+    const row=el('li','');
+    const amounts=[];
+    if(debt.JPY)amounts.push('¥'+expenseNumber.format(debt.JPY));
+    if(debt.TWD)amounts.push('NT$'+expenseNumber.format(debt.TWD));
+    row.append(el('span',debt.from+' 還給 '+debt.to),el('strong',amounts.join(' · ')));
     debtList.append(row);
   }
-  if(!debtList.children.length){
-    const row=el('tr','');
-    const cell=el('td','目前沒有待還款項。');
-    cell.colSpan=4;
-    row.append(cell);
-    debtList.append(row);
-  }
+  if(!debts.length)debtList.append(el('li','目前沒有待還款項。'));
   const ordered=expenseRows.slice().sort((a,b)=>b.expense_date.localeCompare(a.expense_date)||a.item.localeCompare(b.item,'zh-TW'));
   for(const expense of ordered){
     const card=el('article','');
