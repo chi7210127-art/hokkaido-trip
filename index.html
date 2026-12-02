@@ -24,19 +24,52 @@
 #wish-photo-large{display:block;max-width:100%;max-height:70dvh;object-fit:contain;margin:0 auto 12px}
 #wish-photo-preview[hidden],#wish-photo-remove[hidden]{display:none}
 #expense-view[hidden],#expense-add[hidden],#expense-content[hidden]{display:none}
-.expense-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 22px}
-.expense-totals div{background:#f2f8ff;border:1px solid var(--line);border-radius:10px;padding:12px}
-.expense-totals dd{margin:2px 0 0;font-weight:700;font-size:clamp(1rem,4vw,1.5rem);overflow-wrap:anywhere}
-.expense-table{overflow-x:auto;margin:8px 0 22px}
-.expense-table table{width:100%;border-collapse:collapse}
-.expense-table th,.expense-table td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
-.expense-table td{white-space:nowrap}
+.expense-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin:8px 0 24px;background:#d4e4f4;border:1px solid #d4e4f4;border-radius:16px;overflow:hidden}
+.expense-totals div{padding:14px;background:#edf6ff;min-width:0}
+.expense-totals dt{font-size:14px;color:var(--muted)}
+.expense-totals dd{margin:3px 0 0;color:var(--ink);font-weight:750;font-size:clamp(1.12rem,4vw,1.7rem);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ledger-section{margin-top:22px}
+.ledger-section>h3{font-size:1.18rem;margin:0 0 8px}
+.ledger-people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ledger-person{min-width:0;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#fff}
+.ledger-person>h4{margin:0;padding:9px 12px;font-size:1rem;background:#edf6ff;overflow-wrap:anywhere}
+.ledger-person table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.ledger-person th,.ledger-person td{padding:6px 8px;text-align:right;border-top:1px solid #e8eff8;overflow-wrap:anywhere}
+.ledger-person th:first-child{text-align:left;width:32%;padding-left:12px}
+.ledger-person thead{color:var(--muted)}
+.ledger-person .ledger-receive{color:#116455;background:#f2fbf8}
+.ledger-person .ledger-pay{color:#943f29;background:#fff8f4}
+.ledger-debts{list-style:none;margin:8px 0 0;padding:0}
+.ledger-debts li{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 12px;border-bottom:1px solid var(--line);padding:9px 2px;overflow-wrap:anywhere}
+.ledger-debts strong{color:var(--green);font-variant-numeric:tabular-nums}
+.ledger-pending{font-size:14px;color:#713d21;background:#fff4e9;border-radius:9px;padding:8px 10px}
+@media(max-width:610px){.ledger-people{grid-template-columns:1fr}.ledger-section{margin-top:18px}}
+.expense-person-group{border:1px solid var(--line);border-radius:12px;margin-top:8px;overflow:hidden;background:#fff}
+.expense-person-group summary{padding:10px 12px;line-height:1.5;font-weight:700;background:#edf6ff;overflow-wrap:anywhere}
+.expense-person-group summary span{font-weight:400;color:var(--muted);font-size:14px}
+.expense-person-group .expense-card{padding:11px 12px;margin:0}
+.expense-person-group .expense-empty{margin:0;padding:12px;color:var(--muted);font-size:14px}
+.expense-person-group .expense-mine{font-weight:700;color:var(--green)}
 .expense-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 0;border-top:1px solid var(--line);margin-top:8px}
 .expense-card h3,.expense-card p{grid-column:1;overflow-wrap:anywhere;margin:0}
 .expense-card p{color:var(--muted);font-size:14px}
 .expense-card strong{grid-column:2;grid-row:1}
-.expense-card button{grid-column:2;grid-row:2;justify-self:end;padding:4px 8px}
+.expense-actions{grid-column:2;grid-row:2 / span 2;display:flex;flex-wrap:wrap;justify-content:flex-end;align-content:start;gap:6px}
+.expense-actions button{padding:4px 8px}
+.expense-actions .expense-remove{color:#963725}
+@media(max-width:460px){.expense-actions{grid-column:1 / -1;grid-row:auto;justify-content:flex-start}}
 #expense-editor select{display:block;width:100%;border:1px solid #8fa9c3;border-radius:8px;background:white;color:inherit;font:inherit;padding:8px}
+.expense-split{border:1px solid var(--line);border-radius:9px;padding:10px;margin:12px 0}
+#expense-participant-options{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+#expense-participant-options label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:0;overflow-wrap:anywhere}
+#expense-participant-options input{width:auto;flex:none}
+#expense-payer-options,#expense-participant-options{display:grid;gap:8px}
+.expense-person{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,36%);align-items:center;gap:8px}
+.expense-person label{display:flex;align-items:center;gap:6px;margin:0;overflow-wrap:anywhere}
+.expense-person input[type=checkbox]{width:auto;flex:none}
+.expense-person input[hidden]{display:none}
+#expense-balance{color:var(--green);font-weight:700}
+.expense-summary-note{margin:4px 0;color:var(--muted);font-size:14px}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
 <main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button><button type="button" id="show-hotel" aria-controls="hotel-view" aria-pressed="false">住宿資訊</button><button type="button" id="show-wishes" aria-controls="wish-view" aria-pressed="false">想吃・想買</button><button type="button" id="show-expenses" aria-controls="expense-view" aria-pressed="false">記帳</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
@@ -65,23 +98,29 @@
   <div class="heading"><h2 id="expense-heading">記帳</h2><button class="primary" id="expense-add" type="button" hidden>＋ 新增支出</button></div>
   <p id="expense-status" role="status"></p>
   <div id="expense-content" hidden>
-    <dl class="expense-totals"><div><dt>日幣總額</dt><dd id="expense-jpy"></dd></div><div><dt>台幣總額</dt><dd id="expense-twd"></dd></div></dl>
-    <h3>每人代墊小計</h3>
-    <div class="expense-table"><table><thead><tr><th scope="col">付款人</th><th scope="col">日幣 JPY</th><th scope="col">台幣 TWD</th></tr></thead><tbody id="expense-people"></tbody></table></div>
-    <h3>誰欠誰</h3>
-    <div class="expense-table"><table><thead><tr><th scope="col">誰欠</th><th scope="col">還給誰</th><th scope="col">日幣 JPY</th><th scope="col">台幣 TWD</th></tr></thead><tbody id="expense-debts"></tbody></table></div>
-    <h3>支出明細</h3><div id="expense-list"></div>
+    <dl class="expense-totals"><div><dt>已付總額 · 日幣</dt><dd id="expense-jpy"></dd></div><div><dt>已付總額 · 台幣</dt><dd id="expense-twd"></dd></div></dl>
+    <section class="ledger-section" aria-labelledby="expense-summary-heading">
+      <h3 id="expense-summary-heading">旅伴帳目</h3>
+      <p class="expense-summary-note">自己花費與應收、應付，依已分攤完成的支出計算。</p>
+      <div id="expense-people" class="ledger-people"></div>
+    </section>
+    <section class="ledger-section" aria-labelledby="expense-debt-heading">
+      <h3 id="expense-debt-heading">誰欠誰</h3><p id="expense-pending" class="ledger-pending" hidden></p>
+      <ul id="expense-debts" class="ledger-debts"></ul>
+    </section>
+    <section class="ledger-section" aria-labelledby="expense-detail-heading">
+      <h3 id="expense-detail-heading">支出明細</h3><div id="expense-list"></div>
+    </section>
   </div>
 </section></main>
 <dialog id="expense-editor" aria-labelledby="expense-editor-title"><form id="expense-form">
   <h2 id="expense-editor-title">新增支出</h2>
   <label>日期<input name="expense_date" type="date" required></label>
   <label>支出項目<input name="item" maxlength="120" placeholder="例如 晚餐、車票" required></label>
-  <label>誰先付<input name="payer" list="expense-payers" maxlength="60" required></label><datalist id="expense-payers"></datalist>
-  <label>幫誰付／分攤人<input name="participants" maxlength="1900" aria-describedby="split-help" placeholder="例如 小美、小安"></label>
-  <small id="split-help">多人請用頓號或逗號分開。付款人也要分攤時，請填自己的名字。每人均分，餘額依填寫順序每人多分 1 元。留空則只記支出。</small>
   <label>幣別<select name="currency"><option value="JPY">日幣 JPY</option><option value="TWD">台幣 TWD</option></select></label>
-  <label>金額<input name="amount" type="number" inputmode="numeric" min="1" max="999999999" step="1" required></label>
+  <fieldset class="expense-split"><legend>誰先付</legend><div id="expense-payer-options"></div></fieldset>
+  <fieldset class="expense-split"><legend>幫誰付／應分攤金額</legend><div id="expense-participant-options"></div><small>勾選每位分攤人，填他實際應負擔的金額。付款人有自己的份也要填。</small></fieldset>
+  <p id="expense-balance" role="status"></p>
   <p id="expense-error" role="status"></p>
   <div class="form-actions"><button type="submit" class="primary">儲存支出</button><button type="button" class="soft" id="expense-cancel">取消</button></div>
 </form></dialog>
@@ -1135,43 +1174,65 @@ const expenseError=document.querySelector('#expense-error');
 const expenseGrid=document.querySelector('#expense-content');
 const expenseSubmit=expenseForm.querySelector('[type=submit]');
 const expenseNumber=new Intl.NumberFormat('zh-TW');
-let expenseRows=[],expenseEditing=null,expenseLoading=false,expenseSaving=false;
+let expenseRows=[],expenseEditing=null,expenseLoading=false,expenseSaving=false,expenseMutation=0;
+
+function readExpenseAmounts(record){
+  return Object.entries(record??{}).filter(([name,amount])=>
+    name.trim()&&Number.isSafeInteger(amount)&&amount>0);
+}
+
+function expenseLines(row){
+  const payments=row.payments===null||row.payments===undefined
+    ?[[row.payer.trim(),row.amount]]:readExpenseAmounts(row.payments);
+  if(row.shares!==null&&row.shares!==undefined)return {payments,shares:readExpenseAmounts(row.shares)};
+  const people=[...new Set((row.participants??[]).map(name=>name.trim()).filter(Boolean))];
+  const count=people.length;
+  const shares=people.map((name,index)=>[name,Math.floor(row.amount/count)+(index<row.amount%count?1:0)]);
+  return {payments,shares};
+}
+
+function expenseSum(lines){
+  return lines.reduce((sum,[,amount])=>sum+BigInt(amount),0n);
+}
 
 function expenseTotals(rows){
   const all={JPY:0n,TWD:0n};
   const people=new Map();
   for(const row of rows){
-    const person=row.payer.trim();
-    if(!people.has(person))people.set(person,{JPY:0n,TWD:0n});
-    const amount=BigInt(row.amount);
-    all[row.currency]+=amount;
-    people.get(person)[row.currency]+=amount;
+    for(const [person,value] of expenseLines(row).payments){
+      if(!people.has(person))people.set(person,{JPY:0n,TWD:0n});
+      const amount=BigInt(value);
+      all[row.currency]+=amount;
+      people.get(person)[row.currency]+=amount;
+    }
   }
   return {all,people};
-}
-
-function expenseParticipants(values){
-  return [...new Set(values.map(name=>name.trim()).filter(Boolean))];
 }
 
 function expenseDebts(rows){
   const pairs=new Map();
   for(const row of rows){
-    const participants=expenseParticipants(row.participants??[]);
-    if(!participants.length)continue;
-    const payer=row.payer.trim();
-    const amount=BigInt(row.amount);
-    const count=BigInt(participants.length);
-    const share=amount/count;
-    const remainder=amount%count;
-    for(const [index,person] of participants.entries()){
-      if(person===payer)continue;
-      const part=share+(BigInt(index)<remainder?1n:0n);
-      if(!part)continue;
-      const [first,second]=person<payer?[person,payer]:[payer,person];
+    const {payments,shares}=expenseLines(row);
+    if(expenseSum(payments)!==expenseSum(shares))continue;
+    const balances=new Map();
+    for(const [name,value] of payments)balances.set(name,(balances.get(name)??0n)+BigInt(value));
+    for(const [name,value] of shares)balances.set(name,(balances.get(name)??0n)-BigInt(value));
+    const order=[...balances].sort(([a],[b])=>a<b?-1:a>b?1:0);
+    const creditors=order.filter(([,value])=>value>0n);
+    const debtors=order.filter(([,value])=>value<0n).map(([name,value])=>[name,-value]);
+    let i=0,j=0;
+    while(i<debtors.length&&j<creditors.length){
+      const [from,owed]=debtors[i];
+      const [to,credit]=creditors[j];
+      const amount=owed<credit?owed:credit;
+      const [first,second]=from<to?[from,to]:[to,from];
       const key=JSON.stringify([first,second]);
       if(!pairs.has(key))pairs.set(key,{first,second,JPY:0n,TWD:0n});
-      pairs.get(key)[row.currency]+=person===first?part:-part;
+      pairs.get(key)[row.currency]+=from===first?amount:-amount;
+      debtors[i][1]-=amount;
+      creditors[j][1]-=amount;
+      if(debtors[i][1]===0n)i++;
+      if(creditors[j][1]===0n)j++;
     }
   }
   const debts=[];
@@ -1188,58 +1249,162 @@ function expenseDebts(rows){
   return debts;
 }
 
+function expenseOwnCosts(rows){
+  const costs=new Map(expenseRoster.map(name=>[name,{JPY:0n,TWD:0n}]));
+  for(const row of rows){
+    const {payments,shares}=expenseLines(row);
+    if(expenseSum(payments)!==expenseSum(shares))continue;
+    for(const [name,amount] of shares){
+      if(!costs.has(name))costs.set(name,{JPY:0n,TWD:0n});
+      costs.get(name)[row.currency]+=BigInt(amount);
+    }
+  }
+  return costs;
+}
+
+function expenseTransfers(debts){
+  const transfers=new Map();
+  for(const debt of debts){
+    for(const [name,direction] of [[debt.from,'pay'],[debt.to,'receive']]){
+      if(!transfers.has(name))transfers.set(name,{pay:{JPY:0n,TWD:0n},receive:{JPY:0n,TWD:0n}});
+      const total=transfers.get(name)[direction];
+      total.JPY+=debt.JPY;
+      total.TWD+=debt.TWD;
+    }
+  }
+  return transfers;
+}
+
+function renderExpensePeople(target,paid,costs,transfers){
+  const zero={JPY:0n,TWD:0n};
+  target.replaceChildren();
+  for(const name of new Set([...costs.keys(),...paid.keys(),...transfers.keys()])){
+    const card=el('article','');
+    card.className='ledger-person';
+    const table=el('table','');
+    table.setAttribute('aria-label',name+'的帳目');
+    const head=el('thead','');
+    const headRow=el('tr','');
+    for(const label of ['項目','日幣','台幣']){
+      const cell=el('th',label);
+      cell.scope='col';
+      headRow.append(cell);
+    }
+    head.append(headRow);
+    const body=el('tbody','');
+    for(const [label,value,style] of [
+      ['自己花費',costs.get(name),''],
+      ['先付',paid.get(name),''],
+      ['應收',transfers.get(name)?.receive,'ledger-receive'],
+      ['應付',transfers.get(name)?.pay,'ledger-pay']
+    ]){
+      const totals=value??zero;
+      const row=el('tr','');
+      row.className=style;
+      const header=el('th',label);
+      header.scope='row';
+      row.append(header,el('td','¥'+expenseNumber.format(totals.JPY)),el('td','NT$'+expenseNumber.format(totals.TWD)));
+      body.append(row);
+    }
+    table.append(head,body);
+    card.append(el('h4',name),table);
+    target.append(card);
+  }
+}
+
 function renderExpenses(){
   const {all,people}=expenseTotals(expenseRows);
+  const debts=expenseDebts(expenseRows);
   document.querySelector('#expense-jpy').textContent='¥'+expenseNumber.format(all.JPY);
   document.querySelector('#expense-twd').textContent='NT$'+expenseNumber.format(all.TWD);
-  const summary=document.querySelector('#expense-people');
-  const names=document.querySelector('#expense-payers');
+  renderExpensePeople(document.querySelector('#expense-people'),people,expenseOwnCosts(expenseRows),expenseTransfers(debts));
   const list=document.querySelector('#expense-list');
-  summary.replaceChildren();
-  names.replaceChildren();
-  list.replaceChildren();
-  for(const [name,totals] of people){
-    const row=el('tr','');
-    const header=el('th',name);
-    header.scope='row';
-    row.append(header,el('td','¥'+expenseNumber.format(totals.JPY)),el('td','NT$'+expenseNumber.format(totals.TWD)));
-    summary.append(row);
-    const option=el('option','');
-    option.value=name;
-    names.append(option);
-  }
+  const pending=document.querySelector('#expense-pending');
+  const pendingCount=expenseRows.filter(row=>{
+    const {payments,shares}=expenseLines(row);
+    return (row.payments!=null||shares.length>0)&&expenseSum(payments)!==expenseSum(shares);
+  }).length;
+  pending.hidden=pendingCount===0;
+  pending.textContent=pendingCount?'有 '+pendingCount+' 筆支出尚未分攤完，暫不列入欠款。':'';
   const debtList=document.querySelector('#expense-debts');
   debtList.replaceChildren();
-  for(const debt of expenseDebts(expenseRows)){
-    const row=el('tr','');
-    row.append(el('th',debt.from),el('td',debt.to),
-      el('td',debt.JPY?'¥'+expenseNumber.format(debt.JPY):'—'),
-      el('td',debt.TWD?'NT$'+expenseNumber.format(debt.TWD):'—'));
-    row.firstElementChild.scope='row';
+  for(const debt of debts){
+    const row=el('li','');
+    const amounts=[];
+    if(debt.JPY)amounts.push('¥'+expenseNumber.format(debt.JPY));
+    if(debt.TWD)amounts.push('NT$'+expenseNumber.format(debt.TWD));
+    row.append(el('span',debt.from+' 還給 '+debt.to),el('strong',amounts.join(' · ')));
     debtList.append(row);
   }
-  if(!debtList.children.length){
-    const row=el('tr','');
-    const cell=el('td','目前沒有待還款項。');
-    cell.colSpan=4;
-    row.append(cell);
-    debtList.append(row);
-  }
-  const ordered=expenseRows.slice().sort((a,b)=>b.expense_date.localeCompare(a.expense_date)||a.item.localeCompare(b.item,'zh-TW'));
+  if(!debts.length)debtList.append(el('li','目前沒有待還款項。'));
+  renderExpenseDetails(list,expenseRows);
+}
+
+function expenseGroups(rows){
+  const groups=new Map(expenseRoster.map(name=>[name,[]]));
+  const ordered=rows.slice().sort((a,b)=>b.expense_date.localeCompare(a.expense_date)||a.item.localeCompare(b.item,'zh-TW'));
   for(const expense of ordered){
-    const card=el('article','');
-    card.className='expense-card';
-    const edit=el('button','編輯');
-    edit.type='button';
-    edit.className='soft';
-    edit.onclick=()=>openExpense(expense);
-    card.append(el('h3',expense.item),el('p',expense.expense_date+' · '+expense.payer+' 先付'),
-      el('strong',(expense.currency==='JPY'?'¥':'NT$')+expenseNumber.format(expense.amount)),edit);
-    const people=expenseParticipants(expense.participants??[]);
-    card.append(el('p',people.length?'分攤人 · '+people.join('、'):'未指定分攤人'));
-    list.append(card);
+    const {payments,shares}=expenseLines(expense);
+    const involved=new Set([...payments,...shares].map(([name])=>name));
+    for(const name of involved){
+      if(!groups.has(name))groups.set(name,[]);
+      groups.get(name).push({expense,payments,shares});
+    }
   }
-  if(!ordered.length)list.append(el('p','還沒有記帳紀錄。'));
+  return groups;
+}
+
+function renderExpenseDetails(list,rows){
+  const openGroups=new Set([...list.querySelectorAll('details[open]')].map(group=>group.dataset.person));
+  list.replaceChildren();
+  for(const [name,records] of expenseGroups(rows)){
+    const group=el('details','');
+    group.className='expense-person-group';
+    group.dataset.person=name;
+    group.open=openGroups.has(name);
+    const summary=el('summary',name+' ');
+    summary.append(el('span',records.length+' 筆'));
+    group.append(summary);
+    if(!records.length){
+      const empty=el('p','沒有相關支出。');
+      empty.className='expense-empty';
+      group.append(empty);
+    }
+    for(const {expense,payments,shares} of records){
+      const prefix=expense.currency==='JPY'?'¥':'NT$';
+      const money=value=>prefix+expenseNumber.format(value);
+      const describe=lines=>lines.map(([person,value])=>person+' '+money(value)).join('、');
+      const personal=[];
+      const personalPaid=payments.find(([person])=>person===name)?.[1];
+      const personalShare=shares.find(([person])=>person===name)?.[1];
+      if(personalPaid!==undefined)personal.push('先付 '+money(personalPaid));
+      if(personalShare!==undefined)personal.push('分攤 '+money(personalShare));
+      const mine=el('p',personal.join(' · '));
+      mine.className='expense-mine';
+      const card=el('article','');
+      card.className='expense-card';
+      const edit=el('button','編輯');
+      edit.type='button';
+      edit.className='soft';
+      edit.onclick=()=>openExpense(expense);
+      const remove=el('button','刪除');
+      remove.type='button';
+      remove.className='soft expense-remove';
+      remove.setAttribute('aria-label','刪除記帳：'+expense.item);
+      remove.onclick=()=>removeExpense(expense,remove);
+      const actions=el('div','');
+      actions.className='expense-actions';
+      actions.append(edit,remove);
+      const paid=expenseSum(payments);
+      const remaining=paid-expenseSum(shares);
+      card.append(el('h3',expense.item),el('p',expense.expense_date),el('strong',money(paid)),actions,mine,
+        el('p','全部實付 · '+describe(payments)),
+        el('p',shares.length?'全部分攤 · '+describe(shares):'未填分攤金額'));
+      if(remaining>0n&&(expense.payments!=null||shares.length))card.append(el('p','待分攤 '+money(remaining)));
+      group.append(card);
+    }
+    list.append(group);
+  }
 }
 
 async function loadExpenses(){
@@ -1255,11 +1420,12 @@ async function loadExpenses(){
   }
   if(expenseView.hidden||expenseLoading||expenseSaving||expenseEditor.open)return;
   expenseLoading=true;
+  const mutation=expenseMutation;
   try{
     const rows=[];
     let cursor=null;
     while(true){
-      let query=api.from('hokkaido_expenses').select('id,expense_date,item,payer,currency,amount,participants').order('id').limit(500);
+      let query=api.from('hokkaido_expenses').select('*').order('id').limit(500);
       if(cursor)query=query.gt('id',cursor);
       const {data,error}=await query;
       if(member?.id!==user)return;
@@ -1271,12 +1437,91 @@ async function loadExpenses(){
       if(!data.length)break;
       cursor=data.at(-1).id;
     }
-    if(expenseSaving||expenseEditor.open)return;
-    expenseRows=rows;
+    if(expenseSaving||expenseEditor.open||expenseMutation!==mutation)return;
+    expenseRows=rows.filter(row=>row.archived!==true);
     expenseGrid.hidden=false;
     expenseStatus.textContent='';
     renderExpenses();
   }finally{expenseLoading=false;}
+}
+
+async function removeExpense(expense,button){
+  const user=member?.id;
+  if(!user||expenseSaving)return;
+  if(typeof expense.archived!=='boolean'){
+    expenseStatus.textContent='請先執行記帳刪除 SQL，再重新整理網頁。';
+    return;
+  }
+  if(!confirm('要刪除「'+expense.item+'」？共用記帳和欠款金額會一起更新。'))return;
+  expenseSaving=true;
+  expenseMutation++;
+  button.disabled=true;
+  try{
+    const {data,error}=await api.from('hokkaido_expenses').update({archived:true})
+      .eq('id',expense.id).eq('archived',false).select('id,archived').maybeSingle();
+    if(member?.id!==user)return;
+    if(error||data?.archived!==true){
+      expenseStatus.textContent='這筆目前無法刪除。請重新整理後再試。';
+      return;
+    }
+    expenseRows=expenseRows.filter(row=>row.id!==expense.id);
+    renderExpenses();
+    expenseStatus.textContent='已刪除這筆支出。';
+  }catch{
+    if(member?.id===user)expenseStatus.textContent='連線失敗，請重新整理確認這筆支出的狀態。';
+  }finally{
+    expenseSaving=false;
+    button.disabled=false;
+  }
+}
+
+const expenseRoster=['芳語','柏維','威穎','琪婕'];
+
+function renderExpenseOptions(target,group,names,previous){
+  const saved=new Map(previous);
+  target.replaceChildren();
+  for(const name of names){
+    const row=el('div','');
+    row.className='expense-person';
+    const label=el('label','');
+    const checkbox=el('input','');
+    checkbox.type='checkbox';
+    checkbox.checked=saved.has(name);
+    const amount=el('input','');
+    amount.type='number';
+    amount.inputMode='numeric';
+    amount.min='1';
+    amount.max='999999999';
+    amount.step='1';
+    amount.dataset.person=name;
+    amount.dataset.group=group;
+    amount.setAttribute('aria-label',name+(group==='payments'?'實付金額':'分攤金額'));
+    amount.value=saved.get(name)??'';
+    const update=()=>{
+      amount.hidden=amount.disabled=!checkbox.checked;
+      amount.required=checkbox.checked;
+      updateExpenseBalance();
+    };
+    checkbox.onchange=update;
+    label.append(checkbox,el('span',name));
+    row.append(label,amount);
+    target.append(row);
+    amount.hidden=amount.disabled=!checkbox.checked;
+    amount.required=checkbox.checked;
+  }
+}
+
+function enteredExpenseAmounts(group){
+  return [...expenseForm.querySelectorAll('[data-group="'+group+'"]:enabled')]
+    .map(input=>[input.dataset.person,Number(input.value)]);
+}
+
+function updateExpenseBalance(){
+  const paid=expenseSum(enteredExpenseAmounts('payments').filter(([,v])=>Number.isSafeInteger(v)&&v>0));
+  const shared=expenseSum(enteredExpenseAmounts('shares').filter(([,v])=>Number.isSafeInteger(v)&&v>0));
+  const money=value=>expenseNumber.format(value);
+  const extra=paid>shared?' · 待分攤 '+money(paid-shared):shared>paid?' · 超出 '+money(shared-paid):'';
+  document.querySelector('#expense-balance').textContent='實付 '+money(paid)+' · 已分攤 '+money(shared)+extra;
 }
 
 function openExpense(expense){
@@ -1284,36 +1529,54 @@ function openExpense(expense){
   expenseEditing=expense?.id??null;
   expenseForm.reset();
   expenseError.textContent='';
+  const payOptions=document.querySelector('#expense-payer-options');
+  const shareOptions=document.querySelector('#expense-participant-options');
+  payOptions.replaceChildren();
+  shareOptions.replaceChildren();
+  updateExpenseBalance();
   document.querySelector('#expense-editor-title').textContent=expense?'編輯支出':'新增支出';
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',dateStyle:'short'}).format(new Date());
   const values=expense??{expense_date:today,currency:'JPY'};
-  for(const name of ['expense_date','item','payer','currency','amount']){
+  for(const name of ['expense_date','item','currency']){
     expenseForm.elements.namedItem(name).value=values[name]??'';
   }
-  expenseForm.elements.namedItem('participants').value=(expense?.participants??[]).join('、');
+  const existing=expense?expenseLines(expense):{payments:[],shares:[]};
+  const roster=[...new Set([...expenseRoster,...existing.payments.map(([name])=>name),...existing.shares.map(([name])=>name)])];
+  renderExpenseOptions(payOptions,'payments',roster,existing.payments);
+  renderExpenseOptions(shareOptions,'shares',roster,existing.shares.filter(([,value])=>value>0));
+  updateExpenseBalance();
+  expenseSubmit.disabled=false;
   expenseEditor.showModal();
 }
 
+expenseForm.oninput=updateExpenseBalance;
 expenseAdd.onclick=()=>openExpense(null);
 document.querySelector('#expense-cancel').onclick=()=>expenseEditor.close();
 expenseForm.onsubmit=async event=>{
   event.preventDefault();
   const user=member?.id;
-  if(!user||expenseSaving||!expenseForm.reportValidity())return;
+  if(!user||expenseSaving||expenseSubmit.disabled||!expenseForm.reportValidity())return;
   const values=Object.fromEntries(new FormData(expenseForm));
   values.item=values.item.trim();
-  values.payer=values.payer.trim();
-  values.participants=expenseParticipants(values.participants.split(/[、,，]/));
-  if(values.participants.length>30||values.participants.some(name=>name.length>60)){
-    expenseError.textContent='最多可填 30 位分攤人，每個名字最多 60 字。';
+  const payments=enteredExpenseAmounts('payments');
+  const shares=enteredExpenseAmounts('shares');
+  const paid=expenseSum(payments);
+  const shared=expenseSum(shares);
+  if(!values.item||paid<1n||paid>999999999n||shares.length>30){
+    expenseError.textContent='請填支出項目和付款金額，分攤人最多 30 位。';
     return;
   }
-  values.amount=Number(values.amount);
-  if(!values.item||!values.payer||!Number.isInteger(values.amount)||values.amount<1||values.amount>999999999){
-    expenseError.textContent='請填寫項目、付款人和大於零的整數金額。';
+  if(shared>paid){
+    expenseError.textContent='分攤金額超過實付總額，請調整後再儲存。';
     return;
   }
+  values.payer=payments[0][0];
+  values.amount=Number(paid);
+  values.participants=shares.map(([name])=>name);
+  values.payments=Object.fromEntries(payments);
+  values.shares=Object.fromEntries(shares);
   expenseSaving=true;
+  expenseMutation++;
   expenseSubmit.disabled=true;
   expenseError.textContent='';
   try{
@@ -1325,7 +1588,7 @@ expenseForm.onsubmit=async event=>{
     expenseEditor.close();
     if(!expenseGrid.hidden){
       expenseRows=expenseRows.filter(row=>row.id!==data.id);
-      expenseRows.push(data);
+      if(data.archived!==true)expenseRows.push(data);
       renderExpenses();
     }
   }finally{expenseSaving=false;expenseSubmit.disabled=false;}
