@@ -1502,12 +1502,13 @@ repaymentForm.onsubmit=async event=>{
       p_id:id,p_from:from,p_to:to,p_currency:currency,p_amount:amount,p_expected_net:String(expectedNet)
     });
     if(member?.id!==user)return;
-    if(error||!data){
+    const saved=Array.isArray(data)?data[0]:data;
+    if(error||!saved?.id){
       repaymentError.textContent=error?.code==='40001'?'還款紀錄已更新，請關閉這個視窗，重新開啟後再記錄。':'還款未能確認，請再按一次儲存。';
       return;
     }
-    repaymentRows=repaymentRows.filter(row=>row.id!==data.id);
-    repaymentRows.push(data);
+    repaymentRows=repaymentRows.filter(row=>row.id!==saved.id);
+    repaymentRows.push(saved);
     repaymentEditor.close();
     renderExpenses();
     expenseStatus.textContent='已記錄還款。';
