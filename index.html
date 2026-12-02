@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>北海道冬日行程</title>
+<style>
+:root{color-scheme:light;--ink:#173353;--green:#1c5286;--muted:#49617b;--line:#d5e3f1;--paper:#f2f7fd}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 system-ui,sans-serif}button,input,textarea{font:inherit}button,a{touch-action:manipulation}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #1a63ad;outline-offset:3px}header{padding:64px max(24px,calc((100vw - 1090px)/2));color:#fff;background:radial-gradient(ellipse at 82% 10%,#619ac7,transparent 55%),linear-gradient(130deg,#102b52,#275c94);position:relative;overflow:hidden}header:after{content:"";pointer-events:none;position:absolute;inset:0;background-image:radial-gradient(circle at 14px 11px,#f2faff 1px,transparent 1.8px),radial-gradient(circle at 47px 38px,#d0eaff 1.6px,transparent 2.5px),radial-gradient(circle at 26px 31px,#f2faff 1px,transparent 2px);background-size:79px 69px,113px 97px,151px 123px;opacity:.34}header>*{position:relative;z-index:1}header{border-bottom:4px solid #dcecfb}.panel{box-shadow:0 6px 22px #254c7310}.eyebrow{letter-spacing:.24em;font-size:14px;color:#d9ecff}h1{font-size:clamp(2.6rem,7vw,5rem);letter-spacing:-.04em;line-height:1.1;margin:15px 0}header p{margin:0;color:#edf6ff}main{max-width:1140px;margin:auto;padding:26px 24px 56px}nav{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:26px}nav button,.soft{border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);padding:9px 12px}nav button{font-weight:700}nav button[aria-pressed=true],.primary{background:var(--green);color:white;border:1px solid var(--green)}nav small{display:block;font-size:14px;font-weight:500}.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:22px}.panel{background:white;border:1px solid var(--line);border-radius:20px;padding:24px}.heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:12px}.heading p{margin:0;color:var(--muted);font-size:14px}h2,h3{margin:0;line-height:1.35}h2{font-size:clamp(1.4rem,4vw,2rem)}.primary{border-radius:10px;padding:9px 13px;white-space:nowrap}.entry{display:grid;grid-template-columns:65px 1fr;gap:12px;padding:17px 0;border-top:1px solid var(--line)}.entry time{font-variant-numeric:tabular-nums;font-weight:700;color:#21598b}.entry p{margin:4px 0;color:var(--muted);white-space:pre-wrap}.actions{display:flex;gap:12px;align-items:center;margin-top:7px}.actions button,.actions a{font-size:14px;color:#245887;background:none;border:0;padding:2px 0;text-decoration:underline;text-underline-offset:3px}aside{align-self:start}aside p{margin:10px 0 20px;color:var(--muted)}aside a{color:var(--green)}dialog{width:min(460px,calc(100% - 28px));border:1px solid var(--line);border-radius:16px;color:var(--ink);padding:23px}dialog::backdrop{background:#0f254c99}label{display:block;margin:12px 0}input,textarea{width:100%;border:1px solid #8fa9c3;border-radius:8px;padding:8px;color:inherit}textarea{min-height:90px;resize:vertical}.form-actions{display:flex;gap:8px;flex-wrap:wrap}.danger{color:#963725;margin-left:auto}#storage:empty{display:none}@media(max-width:690px){header{padding:45px 22px}main{padding:16px 12px 36px}.layout{grid-template-columns:1fr;gap:14px}nav{grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}nav button{padding:7px 2px}nav small{font-size:14px}.panel{padding:16px}.entry{grid-template-columns:55px 1fr;gap:8px}}
+.trip{margin-top:22px}.trip h2{margin-bottom:16px}.flights,.prep{display:grid;gap:14px}.flights,.checks{grid-template-columns:repeat(2,minmax(0,1fr))}.flights article,.prep section,.checks fieldset{padding:15px;border:1px solid var(--line);border-radius:12px;min-width:0}.flights article{background:#f2f8ff}.flights p,.prep p{margin:8px 0}.flight-note{color:var(--muted);font-size:14px}.prep{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}.checks{grid-template-columns:repeat(2,minmax(0,1fr))}.prep dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:8px 0}.prep dd{margin:0;color:var(--muted)}.checks label{display:flex;align-items:center;gap:9px;margin:7px 0}.checks input{width:1.1em;height:1.1em;margin:0;accent-color:var(--green)}.checks legend{font-weight:700}.codes{font-family:monospace;letter-spacing:.1em}summary{cursor:pointer;color:var(--green)}.quick{display:inline-block;color:var(--green);margin-bottom:14px}@media(max-width:690px){.flights,.prep{grid-template-columns:1fr}}</style></head><body>
+<header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
+<main><nav id="dates" aria-label="行程日期"></nav><div class="layout"><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
+<aside class="panel"><a class="quick" href="#trip-heading">航班與出發準備</a><h3>住宿</h3><p><a target="_blank" rel="noopener" href="https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA">KOKO HOTEL 札幌すすきの 2nd</a></p><h3>行程時間</h3><p>12/09 抵達新千歲前、12/14 抵達桃園後使用台灣時間。北海道行程使用日本時間。</p><h3>購物備忘</h3><p><a href="https://maps.app.goo.gl/8tzooDe1JxKBiri28?g_st=ic" target="_blank" rel="noopener">卡比雪夾</a></p><small>編輯內容會保存在目前的瀏覽器。</small><p id="storage" role="status"></p></aside></div><section class="panel trip" aria-labelledby="trip-heading">
+<h2 id="trip-heading">航班與出發準備</h2>
+<div class="flights">
+<article><h3>去程｜12/09（三）</h3><p><strong>AirAsia FD242</strong><br>07:30 桃園 TPE 出發 · 12:00 新千歲 CTS 抵達</p><p>手提 7 kg ＋託運 55 kg<br>手提 7 kg ＋託運 20 kg</p></article>
+<article><h3>回程｜12/14（一）</h3><p><strong>AirAsia FD243</strong><br>14:00 新千歲 CTS 出發 · 17:55 桃園 TPE 抵達</p><p>手提 7 kg ＋託運 65 kg<br>手提 7 kg ＋託運 25 kg</p></article>
+</div>
+<p class="flight-note">航班時間為當地時間。託運額度依表中兩筆記錄列出，每件重量上限另見下方。</p>
+<div class="prep">
+<section><h3>費用</h3><dl><dt>機票</dt><dd>8,000～10,500</dd><dt>飯店</dt><dd>5,275／人</dd><dt>回饋與計程車</dt><dd>待補</dd></dl></section>
+<section><h3>手提行李</h3><p>行李箱 56 × 36 × 23 cm<br>手提袋 40 × 30 × 10 cm</p><p>一件手提行李＋一件個人隨身物品。</p></section>
+<section><h3>託運行李</h3><p>每件不超過 30 kg，外部長寬高合計不超過 203 cm。</p><p>表列受理時間為班機起飛前 2～2.5 小時。</p></section>
+</div>
+<div class="prep checks" id="trip-checks">
+<fieldset><legend>報到準備</legend><label><input type="checkbox" value="passport">護照</label><label><input type="checkbox" value="entry">日本入境簽證（依個人資格確認）</label><label><input type="checkbox" value="out-checkin">去程線上報到</label><label><input type="checkbox" value="return-checkin">回程線上報到</label></fieldset>
+<fieldset><legend>待辦事項</legend><label><input type="checkbox" value="daily">日常用品</label><label><input type="checkbox" value="insurance">旅行保險</label><label><input type="checkbox" value="esim">eSIM</label><label><input type="checkbox" value="out-taxi">去程計程車</label><label><input type="checkbox" value="return-taxi">回程計程車</label></fieldset>
+</div>
+</section></main>
+<dialog id="editor"><form id="form"><h2 id="form-title"></h2><label>行程名稱<input name="title" required maxlength="120"></label><label>時間（可留空）<input name="time" type="time"></label><label>地點或 Google 地圖連結<input name="place" maxlength="500"></label><label>預計停留／移動時間<input name="duration" maxlength="60" placeholder="例如 30 分鐘"></label><label>備註<textarea name="note" maxlength="1000" placeholder="交通方式、預留時間或待確認事項"></textarea></label><div class="form-actions"><button class="primary" type="submit">儲存</button><button class="soft" type="button" id="cancel">取消</button><button class="soft danger" type="button" id="remove">刪除</button></div></form></dialog>
+<script>
+const days=[
+  {
+    "date": "12/09",
+    "day": "三",
+    "area": "抵達",
+    "title": "初來乍到",
+    "links": [],
+    "items": [
+      [
+        "04:30",
+        "出發",
+        "",
+        "",
+        ""
+      ],
+      [
+        "05:30",
+        "抵達桃園機場",
+        "https://www.google.com/maps/place/%E8%87%BA%E7%81%A3%E6%A1%83%E5%9C%92%E5%9C%8B%E9%9A%9B%E6%A9%9F%E5%A0%B4+(TPE)/data=!4m2!3m1!19sChIJ1RXSYsCfQjQRCbG1qZC2o3A",
+        "",
+        "2 小時"
+      ],
+      [
+        "07:30",
+        "AirAsia FD242 起飛",
+        "",
+        "",
+        ""
+      ],
+      [
+        "12:00",
+        "抵達新千歲機場",
+        "https://www.google.com/maps/place/%E6%96%B0%E5%8D%83%E6%AD%B2%E6%A9%9F%E5%A0%B4+(CTS)/data=!4m2!3m1!19sChIJ3RpcnUUgdV8R9oH25Xxguho",
+        "",
+        ""
+      ],
+      [
+        "12:10",
+        "入境",
+        "",
+        "",
+        "30 分鐘"
+      ],
+      [
+        "12:40",
+        "前往飯店",
+        "https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA",
+        "JR 快速 Airport 號（JR快速エアポート）",
+        "1 小時"
+      ],
+      [
+        "13:40",
+        "飯店寄放行李",
+        "https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA",
+        "",
+        "10 分鐘"
+      ],
+      [
+        "13:50",
+        "前往吃午餐",
+        "https://www.google.com/maps/place/%E3%81%A9%E3%82%93%E3%81%B6%E3%82%8A%E8%8C%B6%E5%B1%8B%E4%BA%8C%E6%9D%A1%E5%B8%82%E5%A0%B4%E5%BA%97(Donburi+Chaya+Nijo+Market)/data=!4m2!3m1!19sChIJdRU6UIIpC18RjtDBXUtyk1o",
+        "預計 14:05 到店。行程表備註：冬季 17:00 最後點餐，入境慢一點就縮短狸小路的時間。",
+        "15 分鐘"
+      ],
+      [
+        "14:05",
+        "どんぶり茶屋・札幌二條市場店",
+        "https://www.google.com/maps/place/%E3%81%A9%E3%82%93%E3%81%B6%E3%82%8A%E8%8C%B6%E5%B1%8B%E4%BA%8C%E6%9D%A1%E5%B8%82%E5%A0%B4%E5%BA%97(Donburi+Chaya+Nijo+Market)/data=!4m2!3m1!19sChIJdRU6UIIpC18RjtDBXUtyk1o",
+        "",
+        "55 分鐘"
+      ],
+      [
+        "15:00",
+        "前往狸小路商店街",
+        "https://www.google.com/maps/place/%E7%8B%B8%E5%B0%8F%E8%B7%AF%E5%95%86%E5%BA%97%E8%A1%97/data=!4m2!3m1!19sChIJyWjcFIMpC18RoRfh7HqDCT4",
+        "可以分開逛，16:15 集合去大通公園。",
+        "15 分鐘"
+      ],
+      [
+        "15:15",
+        "狸小路商店街",
+        "https://www.google.com/maps/place/%E7%8B%B8%E5%B0%8F%E8%B7%AF%E5%95%86%E5%BA%97%E8%A1%97/data=!4m2!3m1!19sChIJyWjcFIMpC18RoRfh7HqDCT4",
+        "",
+        "60 分鐘"
+      ],
+      [
+        "16:15",
+        "前往大通公園",
+        "https://www.google.com/maps/place/%E5%A4%A7%E9%80%9A%E5%85%AC%E5%9C%92%E8%A5%BF%EF%BC%92%E4%B8%81%E7%9B%AE/data=!4m2!3m1!19sChIJ1aeMZwApC18R3iuDxEgTj08",
+        "",
+        "15 分鐘"
+      ],
+      [
+        "16:30",
+        "札幌慕尼黑聖誕市集",
+        "https://www.google.com/maps/place/%E5%A4%A7%E9%80%9A%E5%85%AC%E5%9C%92%E8%A5%BF%EF%BC%92%E4%B8%81%E7%9B%AE/data=!4m2!3m1!19sChIJ1aeMZwApC18R3iuDxEgTj08",
+        "先逛大通公園西 2 丁目，再往西 1 丁目走。",
+        "75 分鐘"
+      ],
+      [
+        "17:45",
+        "札幌電視塔拍照",
+        "https://www.google.com/maps/place/%E3%81%95%E3%81%A3%E3%81%BD%E3%82%8D%E3%83%86%E3%83%AC%E3%83%93%E5%A1%94/data=!4m2!3m1!19sChIJjWSHX50pC18RMSAiw3gaBOI",
+        "",
+        "15 分鐘"
+      ],
+      [
+        "18:00",
+        "札幌白色燈樹節",
+        "",
+        "從電視塔往大通西 3～5 丁目走，看完順路去吃晚餐。",
+        "30 分鐘"
+      ],
+      [
+        "",
+        "八里銅鑼 千秋庵",
+        "千秋庵 札幌",
+        "",
+        ""
+      ],
+      [
+        "18:45",
+        "成吉思汗烤肉",
+        "",
+        "候位另計。行程表備註：晚餐最後點餐 20:30。",
+        ""
+      ],
+      [
+        "20:00",
+        "返回飯店",
+        "https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA",
+        "取寄放行李、放戰利品。",
+        "30 分鐘"
+      ],
+      [
+        "20:30",
+        "柏青哥",
+        "https://www.google.com/maps/place/%E3%83%99%E3%82%AC%E3%82%B9%E3%83%99%E3%82%AC%E3%82%B9+%E7%8B%B8%E5%B0%8F%E8%B7%AF%E5%BA%97/data=!4m2!3m1!19sChIJuVnHo4QpC18RkyLgwhhIU64",
+        "ベガスベガス 狸小路店，遊技預計 21:30 結束。",
+        "60 分鐘"
+      ],
+      [
+        "21:30",
+        "Yakitori oden zen 關東煮 🍢",
+        "Yakitori oden zen 札幌",
+        "關東煮＋烤雞串。",
+        ""
+      ],
+      [
+        "",
+        "返回飯店",
+        "https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "date": "12/10",
+    "day": "四",
+    "area": "跟團",
+    "title": "美瑛・富良野一日遊",
+    "links": [
+      [
+        "Klook 一日遊",
+        "https://www.klook.com/zh-TW/activity/171966-shirogane-blue-pond-forest-elf-terrace-night-illumination-experience/"
+      ]
+    ],
+    "items": [
+      [
+        "11:15",
+        "飯店出發",
+        "https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA",
+        "沒附餐，記得先買東西吃，帶一份能當晚餐的輕食。",
+        ""
+      ],
+      [
+        "11:30",
+        "大通地下鐵 31 號出口",
+        "https://www.google.com/maps/place/%E6%9C%AD%E5%B9%8C%E5%A4%A7%E9%80%9A%E5%9C%B0%E4%B8%8B%E9%A7%90%E8%BB%8A%E5%A0%B4/data=!4m2!3m1!19sChIJB1IDn24pC18R9ZFrJZ9QXwM",
+        "11:40 集合，11:30 提早到。地圖標記為札幌大通地下駐車場。",
+        "15 分鐘"
+      ]
+    ]
+  },
+  {
+    "date": "12/11",
+    "day": "五",
+    "area": "札幌",
+    "title": "北海道系列",
+    "links": [
+      [
+        "札幌行程參考",
+        "https://chatgpt.com/s/t_6afda92b80588191883fcddcf94416ce"
+      ]
+    ],
+    "items": [
+      [
+        "09:00",
+        "飯店出發",
+        "https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA",
+        "從薄野飯店出發，搭南北線到札幌站，再走到北大正門。",
+        ""
+      ],
+      [
+        "09:30",
+        "北海道大學",
+        "北海道大学 正門",
+        "エルムの森吃早餐 → 北大マルシェ買牛奶 → ぽらす吃霜淇淋，吃冰停留約 10 分鐘。",
+        ""
+      ],
+      [
+        "11:00",
+        "石田珈琲店",
+        "石田珈琲店 札幌",
+        "",
+        ""
+      ],
+      [
+        "12:20",
+        "北海道神宮",
+        "北海道神宮",
+        "",
+        ""
+      ],
+      [
+        "13:55",
+        "奧芝商店實家店",
+        "奥芝商店 実家店",
+        "",
+        ""
+      ],
+      [
+        "15:20",
+        "札幌東急百貨",
+        "さっぽろ東急百貨店",
+        "",
+        ""
+      ],
+      [
+        "17:45",
+        "回飯店放戰利品",
+        "https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA",
+        "",
+        ""
+      ],
+      [
+        "18:45",
+        "藻岩山夜景",
+        "札幌もいわ山ロープウェイ",
+        "",
+        ""
+      ],
+      [
+        "21:00",
+        "薄野宵夜",
+        "すすきの 札幌",
+        "",
+        ""
+      ],
+      [
+        "22:00",
+        "返回飯店",
+        "https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "date": "12/12",
+    "day": "六",
+    "area": "小樽",
+    "title": "小樽系列",
+    "links": [],
+    "items": [
+      [
+        "08:00",
+        "吃早餐、柏青哥",
+        "",
+        "",
+        ""
+      ],
+      [
+        "",
+        "LeTAO 本店坐下吃蛋糕",
+        "小樽洋菓子舗ルタオ 本店",
+        "",
+        ""
+      ],
+      [
+        "16:00",
+        "堺町通逛街",
+        "小樽堺町通り商店街",
+        "",
+        ""
+      ],
+      [
+        "",
+        "傍晚看小樽運河點燈",
+        "小樽運河",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "date": "12/13",
+    "day": "日",
+    "area": "滑雪",
+    "title": "滑雪",
+    "links": [],
+    "items": [
+      [
+        "08:00",
+        "全天滑雪教練課",
+        "",
+        "預計 16:00 結束。",
+        "8 小時"
+      ]
+    ]
+  },
+  {
+    "date": "12/14",
+    "day": "一",
+    "area": "返程",
+    "title": "回家日",
+    "links": [],
+    "items": [
+      [
+        "10:30",
+        "飯店出發",
+        "https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA",
+        "JR 快速 Airport 號（JR快速エアポート）",
+        "1 小時"
+      ],
+      [
+        "11:30",
+        "抵達新千歲機場",
+        "https://www.google.com/maps/place/%E6%96%B0%E5%8D%83%E6%AD%B2%E6%A9%9F%E5%A0%B4+(CTS)/data=!4m2!3m1!19sChIJ3RpcnUUgdV8R9oH25Xxguho",
+        "記得買菸。",
+        "2 小時 30 分鐘"
+      ],
+      [
+        "14:00",
+        "AirAsia FD243 起飛",
+        "",
+        "",
+        ""
+      ],
+      [
+        "17:55",
+        "抵達桃園機場",
+        "https://www.google.com/maps/place/%E8%87%BA%E7%81%A3%E6%A1%83%E5%9C%92%E5%9C%8B%E9%9A%9B%E6%A9%9F%E5%A0%B4+(TPE)/data=!4m2!3m1!19sChIJ1RXSYsCfQjQRCbG1qZC2o3A",
+        "台灣時間。",
+        ""
+      ]
+    ]
+  }
+];
+const key='hokkaido-winter-2026-plan-v2';
+const dates=document.querySelector('#dates'),timeline=document.querySelector('#timeline'),editor=document.querySelector('#editor'),form=document.querySelector('#form'),fields=form.elements,status=document.querySelector('#storage');
+let active=0,selected=-1;
+let items=days.map(day=>day.items);
+try{const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved)&&saved.length===days.length&&saved.every(day=>Array.isArray(day)&&day.every(row=>Array.isArray(row)&&row.length===5&&row.every(value=>typeof value==='string'))))items=saved;}catch{status.textContent='目前無法讀取已儲存的行程。'}
+function el(tag,value){const node=document.createElement(tag);node.textContent=value;return node;}
+function render(){
+  dates.replaceChildren();
+  days.forEach((day,index)=>{
+    const button=el('button',day.date+' '+day.day);
+    button.append(el('small',day.area));
+    button.setAttribute('aria-pressed',index===active);
+    button.onclick=()=>{active=index;render();dates.children[index].focus();};
+    dates.append(button);
+  });
+  const day=days[active];
+  document.querySelector('#day-date').textContent=day.date+'（'+day.day+'）';
+  document.querySelector('#day-title').textContent=day.title;
+  const links=document.querySelector('#day-links');links.replaceChildren();
+  for(const [label,url] of day.links){
+    const link=el('a',label);link.href=url;link.target='_blank';link.rel='noopener';links.append(link);
+  }
+  timeline.replaceChildren();
+  if(!items[active].length)timeline.append(el('p','今天還沒有行程。'));
+  items[active].forEach(([time,title,place,note,duration],index)=>{
+    const entry=el('article','');entry.className='entry';
+    const clock=el(time?'time':'span',time||'待定');if(time)clock.dateTime=time;
+    const content=el('div','');content.append(el('h3',title));
+    if(duration)content.append(el('p','預計 '+duration));
+    if(note)content.append(el('p',note));
+    const actions=el('div','');actions.className='actions';
+    if(place){
+      const map=el('a','看地圖');map.href=/^https:\/\/(?:www\.google\.com\/maps\/|maps\.app\.goo\.gl\/)/i.test(place)?place:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place);map.target='_blank';map.rel='noopener';actions.append(map);
+    }
+    const edit=el('button','編輯');edit.setAttribute('aria-label','編輯 '+title);edit.onclick=()=>openEditor(index);
+    actions.append(edit);
+    for(const [direction,label] of [[-1,'上移'],[1,'下移']]){
+      const destination=index+direction;
+      if(destination<0||destination>=items[active].length)continue;
+      const move=el('button',label);move.setAttribute('aria-label',label+' '+title);
+      move.onclick=()=>{const rows=items[active];[rows[index],rows[destination]]=[rows[destination],rows[index]];save();timeline.children[destination].querySelector('button').focus();};
+      actions.append(move);
+    }
+    content.append(actions);entry.append(clock,content);timeline.append(entry);
+  });
+}
+function openEditor(index){
+  selected=index;
+  const values=items[active][index]||['','','','',''];
+  ['time','title','place','note','duration'].forEach((name,i)=>{fields.namedItem(name).value=values[i];});
+  document.querySelector('#form-title').textContent=index<0?'新增行程':'編輯行程';
+  document.querySelector('#remove').hidden=index<0;
+  editor.showModal();
+  fields.namedItem('title').focus();
+}
+function save(){
+  try{localStorage.setItem(key,JSON.stringify(items));status.textContent='';}
+  catch{status.textContent='瀏覽器無法儲存，更新頁面後可能遺失本次修改。';}
+  render();
+}
+form.onsubmit=event=>{
+  event.preventDefault();
+  const row=['time','title','place','note','duration'].map(name=>fields.namedItem(name).value.trim());
+  if(!row[1]){fields.namedItem('title').focus();return;}
+  if(selected<0)items[active].push(row);else items[active][selected]=row;
+  editor.close();save();
+};
+document.querySelector('#remove').onclick=()=>{
+  if(selected<0||!confirm('刪除這筆行程？'))return;
+  items[active].splice(selected,1);editor.close();save();
+};
+document.querySelector('#cancel').onclick=()=>editor.close();
+document.querySelector('#add').onclick=()=>openEditor(-1);
+const flightLabels={'12/09':['07:30','AirAsia FD242 起飛'],'12/14':['14:00','AirAsia FD243 起飛']};
+for(const [index,day] of days.entries()){
+  const flight=flightLabels[day.date];
+  if(!flight)continue;
+  const row=items[index].find(([time,title])=>time===flight[0]&&title==='登機');
+  if(row)row[1]=flight[1];
+}
+render();
+const checklistKey='hokkaido-winter-2026-checklist';
+const checklist=document.querySelector('#trip-checks');
+let checked=[];
+try{
+  const data=JSON.parse(localStorage.getItem(checklistKey));
+  if(Array.isArray(data))checked=data;
+}catch{}
+for(const checkbox of checklist.querySelectorAll('input')){
+  checkbox.checked=checked.includes(checkbox.value);
+}
+checklist.addEventListener('change',()=>{
+  const values=Array.from(checklist.querySelectorAll('input:checked'),input=>input.value);
+  try{localStorage.setItem(checklistKey,JSON.stringify(values));}
+  catch{status.textContent='目前無法儲存勾選狀態。';}
+});
+</script></body></html>
