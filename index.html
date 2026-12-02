@@ -99,7 +99,7 @@ const days=[
         "15:00",
         "前往狸小路商店街",
         "https://www.google.com/maps/place/%E7%8B%B8%E5%B0%8F%E8%B7%AF%E5%95%86%E5%BA%97%E8%A1%97/data=!4m2!3m1!19sChIJyWjcFIMpC18RoRfh7HqDCT4",
-        "可以分開逛，16:15 集合去大通公園。",
+        "可以分開逛，16:15 集合去札幌三越。",
         "15 分鐘"
       ],
       [
@@ -111,17 +111,31 @@ const days=[
       ],
       [
         "16:15",
-        "前往大通公園",
-        "https://www.google.com/maps/place/%E5%A4%A7%E9%80%9A%E5%85%AC%E5%9C%92%E8%A5%BF%EF%BC%92%E4%B8%81%E7%9B%AE/data=!4m2!3m1!19sChIJ1aeMZwApC18R3iuDxEgTj08",
+        "狸小路集合，前往札幌三越",
+        "札幌三越本館 B2 千秋庵 巴里銅鑼",
         "",
+        "10 分鐘"
+      ],
+      [
+        "16:25",
+        "千秋庵｜買巴里銅鑼",
+        "札幌三越本館 B2 千秋庵 巴里銅鑼",
+        "札幌三越本館 B2 巴里銅鑼專賣店。",
         "15 分鐘"
       ],
       [
-        "16:30",
+        "16:40",
+        "前往大通公園",
+        "https://www.google.com/maps/place/%E5%A4%A7%E9%80%9A%E5%85%AC%E5%9C%92%E8%A5%BF%EF%BC%92%E4%B8%81%E7%9B%AE/data=!4m2!3m1!19sChIJ1aeMZwApC18R3iuDxEgTj08",
+        "",
+        "5 分鐘"
+      ],
+      [
+        "16:45",
         "札幌慕尼黑聖誕市集",
         "https://www.google.com/maps/place/%E5%A4%A7%E9%80%9A%E5%85%AC%E5%9C%92%E8%A5%BF%EF%BC%92%E4%B8%81%E7%9B%AE/data=!4m2!3m1!19sChIJ1aeMZwApC18R3iuDxEgTj08",
         "先逛大通公園西 2 丁目，再往西 1 丁目走。",
-        "75 分鐘"
+        "60 分鐘"
       ],
       [
         "17:45",
@@ -136,13 +150,6 @@ const days=[
         "",
         "從電視塔往大通西 3～5 丁目走，看完順路去吃晚餐。",
         "30 分鐘"
-      ],
-      [
-        "",
-        "八里銅鑼 千秋庵",
-        "千秋庵 札幌",
-        "",
-        ""
       ],
       [
         "18:45",
@@ -389,6 +396,18 @@ const dates=document.querySelector('#dates'),timeline=document.querySelector('#t
 let active=0,selected=-1;
 let items=days.map(day=>day.items);
 try{const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved)&&saved.length===days.length&&saved.every(day=>Array.isArray(day)&&day.every(row=>Array.isArray(row)&&row.length===5&&row.every(value=>typeof value==='string'))))items=saved;}catch{status.textContent='目前無法讀取已儲存的行程。'}
+const firstDay=items[0];
+const oldMove=firstDay.findIndex(row=>row[0]==='16:15'&&row[1]==='前往大通公園'&&row[4]==='15 分鐘');
+const oldMarket=firstDay.find(row=>row[0]==='16:30'&&row[1]==='札幌慕尼黑聖誕市集'&&row[4]==='75 分鐘');
+const oldShop=firstDay.findIndex(row=>(row[0]===''||row[0]==='16:25')&&row[1]==='八里銅鑼 千秋庵');
+if(oldMove>=0&&oldMarket&&oldShop>=0){
+  const replacement=days[0].items.filter(row=>['16:15','16:25','16:40'].includes(row[0]));
+  firstDay.splice(oldMove,1,...replacement);
+  firstDay.splice(oldShop+(oldShop>oldMove?2:0),1);
+  oldMarket[0]='16:45';
+  oldMarket[4]='60 分鐘';
+  try{localStorage.setItem(key,JSON.stringify(items));}catch{}
+}
 function el(tag,value){const node=document.createElement(tag);node.textContent=value;return node;}
 function render(){
   dates.replaceChildren();
