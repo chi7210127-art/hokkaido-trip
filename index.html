@@ -17,7 +17,11 @@
 #wish-view[hidden],#wish-add[hidden]{display:none}
 #wish-view select,#wish-editor select,#wish-schedule select{display:block;border:1px solid #8fa9c3;border-radius:8px;background:white;color:inherit;font:inherit;padding:8px;max-width:100%}
 #wish-editor select,#wish-schedule select{width:100%}.wish-card{padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.wish-card p{margin:4px 0;white-space:pre-wrap;color:var(--muted)}.wish-card .actions{flex-wrap:wrap}
-.wish-photo,#wish-photo-preview{display:block;width:auto;max-width:100%;max-height:300px;border-radius:10px;margin:10px 0;object-fit:contain}
+.wish-photo-thumb{display:block;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--paper);margin:8px 0;overflow:hidden}
+.wish-photo,#wish-photo-preview{display:block;width:clamp(80px,24vw,112px);height:88px;max-width:100%;object-fit:contain}
+#wish-photo-preview{margin:8px 0;border-radius:8px;background:var(--paper)}
+#wish-photo-dialog{width:min(740px,calc(100% - 24px));max-height:calc(100dvh - 24px);text-align:center}
+#wish-photo-large{display:block;max-width:100%;max-height:70dvh;object-fit:contain;margin:0 auto 12px}
 #wish-photo-preview[hidden],#wish-photo-remove[hidden]{display:none}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
@@ -55,6 +59,7 @@
 <button id="wish-photo-remove" type="button" class="soft" hidden>移除照片</button>
 <p id="wish-form-status" role="status"></p>
 <div class="form-actions"><button class="primary" type="submit">儲存收藏</button><button class="soft" type="button" id="wish-cancel">取消</button></div></form></dialog>
+<dialog id="wish-photo-dialog" aria-label="收藏照片"><img id="wish-photo-large" alt=""><form method="dialog"><button class="soft">關閉照片</button></form></dialog>
 <dialog id="wish-schedule" aria-labelledby="wish-schedule-heading"><form id="wish-schedule-form">
 <h2 id="wish-schedule-heading">加入行程</h2><p id="wish-schedule-title"></p>
 <label>日期<select name="day" required></select></label>
@@ -732,7 +737,7 @@ async function init(){
   if(!api){syncStatus.textContent='共用資料庫尚未連線，目前顯示預設行程。';return;}
   api.auth.onAuthStateChange((event)=>{
     if(event==='SIGNED_OUT'){
-      member=null;wishMember=null;showAccess();if(editor.open)editor.close();if(copyDialog.open)copyDialog.close();if(wishEditor.open)wishEditor.close();if(scheduleDialog.open)scheduleDialog.close();void refresh();void loadWishes();
+      member=null;wishMember=null;showAccess();if(editor.open)editor.close();if(copyDialog.open)copyDialog.close();if(wishEditor.open)wishEditor.close();document.querySelector('#wish-photo-dialog').close();if(scheduleDialog.open)scheduleDialog.close();void refresh();void loadWishes();
     }
   });
   const {data}=await api.auth.getSession();
@@ -929,7 +934,18 @@ function renderWishes(){
       image.alt=wish.name+'的照片';
       image.loading='lazy';
       image.decoding='async';
-      card.append(image);
+      const thumbnail=el('button','');
+      thumbnail.type='button';
+      thumbnail.className='wish-photo-thumb';
+      thumbnail.setAttribute('aria-label','放大'+wish.name+'的照片');
+      thumbnail.append(image);
+      thumbnail.onclick=()=>{
+        const fullImage=document.querySelector('#wish-photo-large');
+        fullImage.src=wish.photo;
+        fullImage.alt=image.alt;
+        document.querySelector('#wish-photo-dialog').showModal();
+      };
+      card.append(thumbnail);
     }
     let label=wish.done?doneLabel:category;
     if(wish.planned_day!==null)label+=' · 已排入 '+days[wish.planned_day].date;
