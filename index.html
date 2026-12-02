@@ -14,9 +14,12 @@
   #timeline.day-enter{animation:itinerary-enter .24s ease-out}
 }
 .view-switch{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding-bottom:10px;border-bottom:1px solid var(--line)}.view-switch button{border:1px solid var(--line);border-radius:9px;background:white;color:var(--green);padding:7px 14px;font-weight:700}.view-switch button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}#preparation-view{margin-top:0}#preparation-view[hidden],#itinerary-view[hidden],#hotel-view[hidden]{display:none}
+#wish-view[hidden],#wish-add[hidden]{display:none}
+#wish-view select,#wish-editor select,#wish-schedule select{display:block;border:1px solid #8fa9c3;border-radius:8px;background:white;color:inherit;font:inherit;padding:8px;max-width:100%}
+#wish-editor select,#wish-schedule select{width:100%}.wish-card{padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.wish-card p{margin:4px 0;white-space:pre-wrap;color:var(--muted)}.wish-card .actions{flex-wrap:wrap}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
-<main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button><button type="button" id="show-hotel" aria-controls="hotel-view" aria-pressed="false">住宿資訊</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><div class="layout"><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
+<main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button><button type="button" id="show-hotel" aria-controls="hotel-view" aria-pressed="false">住宿資訊</button><button type="button" id="show-wishes" aria-controls="wish-view" aria-pressed="false">想吃・想買</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><div class="layout"><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
 <aside class="panel"><h3>行程時間</h3><p>12/09 抵達新千歲前、12/14 抵達桃園後使用台灣時間。北海道行程使用日本時間。</p><h3>購物備忘</h3><p><a href="https://maps.app.goo.gl/8tzooDe1JxKBiri28?g_st=ic" target="_blank" rel="noopener">卡比雪夾</a></p><small>行程由登入的旅伴共同編輯。出發清單保存在各自的瀏覽器。</small><p id="storage" role="status"></p></aside></div></div><section class="panel trip" id="preparation-view" aria-labelledby="trip-heading" hidden>
 <h2 id="trip-heading">航班與出發準備</h2>
 <div class="flights">
@@ -33,7 +36,26 @@
 <fieldset><legend>報到準備</legend><label><input type="checkbox" value="passport">護照</label><label><input type="checkbox" value="entry">日本入境簽證（依個人資格確認）</label><label><input type="checkbox" value="out-checkin">去程線上報到</label><label><input type="checkbox" value="return-checkin">回程線上報到</label></fieldset>
 <fieldset><legend>待辦事項</legend><label><input type="checkbox" value="daily">日常用品</label><label><input type="checkbox" value="insurance">旅行保險</label><label><input type="checkbox" value="esim">eSIM</label><label><input type="checkbox" value="out-taxi">去程計程車</label><label><input type="checkbox" value="return-taxi">回程計程車</label></fieldset>
 </div>
-</section><section class="panel" id="hotel-view" aria-labelledby="hotel-heading" hidden><h2 id="hotel-heading">住宿資訊</h2><p><a target="_blank" rel="noopener" href="https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA">KOKO HOTEL 札幌すすきの 2nd</a></p></section></main>
+</section><section class="panel" id="hotel-view" aria-labelledby="hotel-heading" hidden><h2 id="hotel-heading">住宿資訊</h2><p><a target="_blank" rel="noopener" href="https://www.google.com/maps/place/KOKO+HOTEL+%E6%9C%AD%E5%B9%8C%E3%81%99%E3%81%99%E3%81%8D%E3%81%AE+2nd/data=!4m2!3m1!19sChIJ2zqLKgApC18RgDD2WS2TpBA">KOKO HOTEL 札幌すすきの 2nd</a></p></section><section class="panel" id="wish-view" aria-labelledby="wish-heading" hidden>
+<div class="heading"><h2 id="wish-heading">想吃・想買</h2><button class="primary" id="wish-add" hidden>＋ 新增收藏</button></div>
+<label>篩選收藏 <select id="wish-filter"><option value="">全部</option><option value="eat">想吃</option><option value="buy">想買</option></select></label>
+<p id="wish-status" role="status"></p><div id="wish-list"></div>
+</section></main>
+<dialog id="wish-editor" aria-labelledby="wish-editor-heading"><form id="wish-form">
+<h2 id="wish-editor-heading">收藏脆貼文</h2>
+<label>名稱<input name="name" maxlength="120" required></label>
+<label>分類<select name="kind"><option value="eat">想吃</option><option value="buy">想買</option></select></label>
+<label>脆貼文連結<input name="source" type="url" maxlength="500" required></label>
+<label>地點或 Google 地圖連結<input name="place" maxlength="500"></label>
+<label>備註<textarea name="note" maxlength="450"></textarea></label>
+<p id="wish-form-status" role="status"></p>
+<div class="form-actions"><button class="primary" type="submit">儲存收藏</button><button class="soft" type="button" id="wish-cancel">取消</button></div></form></dialog>
+<dialog id="wish-schedule" aria-labelledby="wish-schedule-heading"><form id="wish-schedule-form">
+<h2 id="wish-schedule-heading">加入行程</h2><p id="wish-schedule-title"></p>
+<label>日期<select name="day" required></select></label>
+<label>時間（可留空）<input name="time" type="time"></label>
+<p id="wish-schedule-status" role="status"></p>
+<div class="form-actions"><button class="primary" type="submit">加入並儲存</button><button class="soft" type="button" id="wish-schedule-cancel">取消</button></div></form></dialog>
 <dialog id="editor"><form id="form"><h2 id="form-title"></h2><label>行程名稱<input name="title" required maxlength="120"></label><label>時間（可留空）<input name="time" type="time"></label><label>地點或 Google 地圖連結<input name="place" maxlength="500"></label><label>預計停留／移動時間<input name="duration" maxlength="60" placeholder="例如 30 分鐘"></label><label>備註<textarea name="note" maxlength="1000" placeholder="交通方式、預留時間或待確認事項"></textarea></label><p id="edit-status" role="status"></p><div class="form-actions"><button class="primary" type="submit">儲存</button><button class="soft" type="button" id="cancel">取消</button><button class="soft danger" type="button" id="remove">刪除</button></div></form></dialog>
 <dialog id="copy-entry"><form id="copy-form"><h2>複製到其他天</h2><p id="copy-title"></p><label>目標日期<select id="copy-day" required></select></label><p id="copy-status" role="status"></p><div class="form-actions"><button type="submit" class="primary">複製並儲存</button><button type="button" class="soft" id="copy-cancel">取消</button></div></form></dialog><dialog id="login"><form id="auth-form"><h2>旅伴登入</h2><label>電子郵件<input name="email" type="email" autocomplete="username" required></label><label>密碼<input name="password" type="password" autocomplete="current-password" required></label><p id="auth-status" role="status"></p><div class="form-actions"><button class="primary" type="submit">登入</button><button class="soft" type="button" id="login-close">取消</button></div></form></dialog><dialog id="history"><h2>修改紀錄</h2><div id="history-list"></div><button class="soft" id="history-close">關閉</button></dialog><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script>
 const days=[
@@ -610,7 +632,7 @@ authForm.onsubmit=async event=>{
       return;
     }
     member=data.user;
-    authForm.reset();login.close();showAccess();await refresh();
+    authForm.reset();login.close();showAccess();await refresh();void loadWishes();
   }finally{button.disabled=false;}
 };
 
@@ -695,7 +717,7 @@ async function init(){
   if(!api){syncStatus.textContent='共用資料庫尚未連線，目前顯示預設行程。';return;}
   api.auth.onAuthStateChange((event)=>{
     if(event==='SIGNED_OUT'){
-      member=null;showAccess();if(editor.open)editor.close();if(copyDialog.open)copyDialog.close();void refresh();
+      member=null;showAccess();if(editor.open)editor.close();if(copyDialog.open)copyDialog.close();if(wishEditor.open)wishEditor.close();if(scheduleDialog.open)scheduleDialog.close();void refresh();void loadWishes();
     }
   });
   const {data}=await api.auth.getSession();
@@ -704,7 +726,8 @@ async function init(){
     if(access.data)member=data.session.user;
   }
   await refresh();
-  setInterval(()=>{if(!document.hidden)void refresh();},15000);
+  void loadWishes();
+  setInterval(()=>{if(!document.hidden){void refresh();void loadWishes();}},15000);
 }
 
 const copyDialog=document.querySelector('#copy-entry');
@@ -743,7 +766,8 @@ document.querySelector('#copy-form').onsubmit=async event=>{
 const tripViews=[
   ['#show-itinerary','#itinerary-view'],
   ['#show-preparation','#preparation-view'],
-  ['#show-hotel','#hotel-view']
+  ['#show-hotel','#hotel-view'],
+  ['#show-wishes','#wish-view']
 ].map(([button,view])=>[document.querySelector(button),document.querySelector(view)]);
 for(const [toggle] of tripViews){
   toggle.onclick=()=>{
@@ -752,8 +776,175 @@ for(const [toggle] of tripViews){
       view.hidden=!isActive;
       button.setAttribute('aria-pressed',String(isActive));
     }
+    if(toggle.id==='show-wishes')void loadWishes();
   };
 }
+
+const wishView=document.querySelector('#wish-view');
+const wishList=document.querySelector('#wish-list');
+const wishStatus=document.querySelector('#wish-status');
+const wishAdd=document.querySelector('#wish-add');
+const wishEditor=document.querySelector('#wish-editor');
+const wishForm=document.querySelector('#wish-form');
+const wishFormStatus=document.querySelector('#wish-form-status');
+const scheduleDialog=document.querySelector('#wish-schedule');
+const scheduleForm=document.querySelector('#wish-schedule-form');
+const scheduleStatus=document.querySelector('#wish-schedule-status');
+let wishRows=[],wishEditId=null,wishScheduleId=null,wishLoading=false;
+
+async function loadWishes(){
+  if(wishView.hidden)return;
+  wishAdd.hidden=!member;
+  if(!member){
+    wishRows=[];
+    wishList.replaceChildren();
+    wishStatus.textContent='旅伴登入後就能查看共用收藏。';
+    return;
+  }
+  if(wishLoading||wishEditor.open||scheduleDialog.open)return;
+  wishLoading=true;
+  const reader=member.id;
+  try{
+    const {data,error}=await api.from('hokkaido_wishlist').select('*').order('created_at',{ascending:false});
+    if(member?.id!==reader||wishEditor.open||scheduleDialog.open)return;
+    if(error){wishStatus.textContent='無法讀取收藏清單。請確認已套用共用收藏的資料庫設定。';return;}
+    wishRows=data;
+    wishStatus.textContent='';
+    renderWishes();
+  }finally{wishLoading=false;}
+}
+
+function wishLink(label,url){
+  const link=el('a',label);
+  link.href=url;
+  link.target='_blank';
+  link.rel='noopener noreferrer';
+  return link;
+}
+
+function renderWishes(){
+  wishList.replaceChildren();
+  const kind=document.querySelector('#wish-filter').value;
+  const filtered=wishRows.filter(wish=>!kind||wish.kind===kind);
+  if(!filtered.length){wishList.append(el('p','這裡還沒有收藏。'));return;}
+  for(const wish of filtered){
+    const card=el('article','');
+    card.className='wish-card';
+    const category=wish.kind==='eat'?'想吃':'想買';
+    const doneLabel=wish.kind==='eat'?'已吃':'已買';
+    card.append(el('h3',wish.name));
+    let label=wish.done?doneLabel:category;
+    if(wish.planned_day!==null)label+=' · 已排入 '+days[wish.planned_day].date;
+    card.append(el('p',label));
+    if(wish.note)card.append(el('p',wish.note));
+    const actions=el('div','');
+    actions.className='actions';
+    if(/^https:\/\/(?:www\.)?threads\.(?:net|com)\//i.test(wish.source)){
+      actions.append(wishLink('看脆貼文',wish.source));
+    }
+    if(wish.place){
+      const map=/^https:\/\/(?:www\.google\.com\/maps\/|maps\.app\.goo\.gl\/)/i.test(wish.place)
+        ?wish.place:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(wish.place);
+      actions.append(wishLink('看地圖',map));
+    }
+    const edit=el('button','編輯');
+    edit.onclick=()=>openWishEditor(wish);
+    const done=el('button',wish.done?'取消完成':'標成'+doneLabel);
+    done.onclick=async()=>{
+      done.disabled=true;
+      try{
+        const {error}=await api.from('hokkaido_wishlist').update({done:!wish.done}).eq('id',wish.id).select('id').single();
+        if(error){wishStatus.textContent='更新收藏狀態失敗，請再試一次。';return;}
+        wish.done=!wish.done;
+        renderWishes();
+      }finally{done.disabled=false;}
+    };
+    actions.append(edit,done);
+    if(wish.planned_day===null){
+      const schedule=el('button','加入行程');
+      schedule.onclick=()=>{
+        if(version===null){wishStatus.textContent='行程尚未同步，請稍候再試。';return;}
+        wishScheduleId=wish.id;
+        document.querySelector('#wish-schedule-title').textContent=wish.name;
+        scheduleStatus.textContent='';
+        scheduleForm.reset();
+        scheduleDialog.showModal();
+      };
+      actions.append(schedule);
+    }
+    card.append(actions);
+    wishList.append(card);
+  }
+}
+
+function openWishEditor(wish){
+  wishEditId=wish?.id??null;
+  wishForm.reset();
+  wishFormStatus.textContent='';
+  for(const name of ['name','kind','source','place','note']){
+    if(wish)wishForm.elements.namedItem(name).value=wish[name];
+  }
+  wishEditor.showModal();
+}
+
+wishAdd.onclick=()=>openWishEditor(null);
+document.querySelector('#wish-filter').onchange=()=>{if(member)renderWishes();};
+document.querySelector('#wish-cancel').onclick=()=>wishEditor.close();
+document.querySelector('#wish-schedule-cancel').onclick=()=>scheduleDialog.close();
+wishForm.onsubmit=async event=>{
+  event.preventDefault();
+  const button=wishForm.querySelector('[type=submit]');
+  if(!member||button.disabled)return;
+  const values=Object.fromEntries(new FormData(wishForm));
+  for(const key of Object.keys(values))values[key]=values[key].trim();
+  if(!values.name||!/^https:\/\/(?:www\.)?threads\.(?:net|com)\//i.test(values.source)){
+    wishFormStatus.textContent='請填名稱和有效的 Threads 貼文連結。';
+    return;
+  }
+  button.disabled=true;
+  try{
+    const table=api.from('hokkaido_wishlist');
+    const query=wishEditId?table.update(values).eq('id',wishEditId):table.insert(values);
+    const {data,error}=await query.select().single();
+    if(error){wishFormStatus.textContent='儲存失敗，請確認權限後再試。';return;}
+    wishRows=wishRows.filter(wish=>wish.id!==data.id);
+    wishRows.unshift(data);
+    renderWishes();
+    wishEditor.close();
+  }finally{button.disabled=false;}
+};
+
+for(const [index,day] of days.entries()){
+  const option=el('option',day.date+'（'+day.day+'） '+day.title);
+  option.value=String(index);
+  scheduleForm.elements.namedItem('day').append(option);
+}
+scheduleForm.onsubmit=async event=>{
+  event.preventDefault();
+  if(!member||busy||version===null||!wishScheduleId)return;
+  const values=new FormData(scheduleForm);
+  const target=Number(values.get('day'));
+  const button=scheduleForm.querySelector('[type=submit]');
+  busy=true;
+  button.disabled=true;
+  try{
+    const {data,error}=await api.rpc('hokkaido_schedule_wish',{
+      p_id:wishScheduleId,p_version:version,p_day:target,p_time:values.get('time')
+    });
+    if(error){
+      scheduleStatus.textContent=error.code==='23505'?'這筆收藏已經排入行程。':'加入失敗。請更新行程後再試。';
+      return;
+    }
+    items=data.days;
+    version=data.revision;
+    active=target;
+    render();
+    showSynced();
+    scheduleDialog.close();
+    document.querySelector('#show-itinerary').click();
+    document.querySelector('#day-title').scrollIntoView({block:'nearest'});
+  }finally{busy=false;button.disabled=false;}
+};
 
 window.addEventListener('DOMContentLoaded',()=>void init());
 </script></body></html>
