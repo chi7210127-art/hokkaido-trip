@@ -118,10 +118,6 @@
     </section>
     <section class="ledger-section" aria-labelledby="expense-debt-heading">
       <h3 id="expense-debt-heading">誰欠誰</h3><p id="expense-pending" class="ledger-pending" hidden></p>
-      <ul id="expense-debts" class="ledger-debts"></ul>
-      <details id="repayment-history" class="expense-person-group" hidden>
-        <summary>還款紀錄</summary><ul id="repayment-list" class="ledger-debts"></ul>
-      </details>
       <section class="trip-settlement" aria-labelledby="trip-settlement-heading">
         <div class="trip-settlement-header">
           <h4 id="trip-settlement-heading">全用台幣還</h4>
@@ -132,6 +128,13 @@
         <p id="trip-fx-status" role="status"></p>
         <p><a href="https://rate.bot.com.tw/xrt?Lang=zh-TW" target="_blank" rel="noopener noreferrer">臺灣銀行牌告匯率</a> · <a href="https://app.haotool.org/ratewise/" target="_blank" rel="noopener noreferrer">資料整理：匯率好工具 RateWise</a></p>
       </section>
+      <details class="expense-person-group">
+        <summary>原幣欠款明細</summary>
+        <ul id="expense-debts" class="ledger-debts"></ul>
+      </details>
+      <details id="repayment-history" class="expense-person-group" hidden>
+        <summary>還款紀錄</summary><ul id="repayment-list" class="ledger-debts"></ul>
+      </details>
     </section>
     <section class="ledger-section" aria-labelledby="expense-detail-heading">
       <h3 id="expense-detail-heading">支出明細</h3><div id="expense-list"></div>
