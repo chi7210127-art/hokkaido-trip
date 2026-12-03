@@ -501,14 +501,14 @@ function showAccess(){
 }
 
 async function refresh(){
-  if(!api||busy||editor.open)return;
+  if(!api||busy||editor.open||scheduleDialog.open)return;
   const {data,error}=await api.rpc('hokkaido_read');
   if(error||!Array.isArray(data?.days)||!Array.isArray(data?.day_meta)||data.days.length!==data.day_meta.length||!data.days.length){
     syncStatus.textContent='同步失敗，請按「更新行程」再試。';
     if(version===null)document.querySelector('#day-title').textContent='無法載入行程';
     return;
   }
-  if(busy||editor.open||(version!==null&&data.revision<version))return;
+  if(busy||editor.open||scheduleDialog.open||(version!==null&&data.revision<version))return;
   const metadataChanged=JSON.stringify(days)!==JSON.stringify(data.day_meta);
   if(version!==data.revision||metadataChanged){
     version=data.revision;
@@ -517,6 +517,7 @@ async function refresh(){
     active=Math.min(active,days.length-1);
     if(metadataChanged)renderScheduleDays();
     render();
+    if(!wishView.hidden)renderWishes();
   }
   showSynced();
   showAccess();
@@ -1639,6 +1640,16 @@ function renderWishes(){
   const kind=document.querySelector('#wish-filter').value;
   const filtered=wishRows.filter(wish=>!kind||wish.kind===kind);
   if(!filtered.length){wishList.append(el('p','這裡還沒有收藏。'));return;}
+  const scheduledStops=new Map();
+  items.forEach((rows,dayIndex)=>{
+    for(const [,title,,note] of rows){
+      for(const entry of splitStopNote(note).wishes){
+        const stops=scheduledStops.get(entry.id)||[];
+        stops.push(days[dayIndex].date+' '+title);
+        scheduledStops.set(entry.id,stops);
+      }
+    }
+  });
   for(const wish of filtered){
     const card=el('article','');
     card.className='wish-card';
@@ -1666,8 +1677,14 @@ function renderWishes(){
       card.append(thumbnail);
     }
     let label=wish.done?doneLabel:category;
-    if(wish.planned_day!==null)label+=' · 已排入 '+days[wish.planned_day].date;
+    if(days[wish.planned_day])label+=' · 已排入 '+days[wish.planned_day].date;
     card.append(el('p',label));
+    const stops=scheduledStops.get(wish.id);
+    if(stops?.length){
+      const badge=el('p','');
+      badge.append(el('strong','已加入行程'), ' · '+stops.join('、'));
+      card.append(badge);
+    }
     if(wish.note)card.append(el('p',wish.note));
     const actions=el('div','');
     actions.className='actions';
