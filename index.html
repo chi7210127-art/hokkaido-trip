@@ -82,7 +82,7 @@
 .trip-settlement-header h4,.trip-settlement-card h5{margin:0;font-size:16px}
 .trip-settlement-header button{font-size:13px;padding:4px 9px}
 .trip-settlement p{margin:4px 0;font-size:12px;color:var(--muted)}
-.trip-priority{display:inline-block;padding:1px 8px;border-radius:999px;background:#e7f3ff;color:#245784;font-size:13px}.trip-priority.optional{background:#edf2f7;color:#40566e}.trip-feature-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 0;border-bottom:1px solid var(--line)}.trip-feature-row>span:first-child{flex:1;min-width:120px}.trip-feature-row select{max-width:100%;font:inherit}.trip-delay-warning{color:#963725}.trip-feature-list{padding:0 12px}.trip-feature-row label{margin:0}
+.trip-priority{display:inline-block;padding:1px 8px;border-radius:999px;background:#e7f3ff;color:#245784;font-size:13px}.trip-priority.optional{background:#edf2f7;color:#40566e}.trip-feature-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 0;border-bottom:1px solid var(--line)}.trip-feature-row>span:first-child{flex:1;min-width:120px}.trip-feature-row select{max-width:100%;font:inherit}.trip-feature-list{padding:0 12px}.trip-feature-row label{margin:0}
 .clothing-photo{grid-column:1;justify-self:start;padding:0;background:transparent;border:0;border-radius:9px}.clothing-photo img,#clothing-photo-preview{display:block;width:94px;height:94px;object-fit:contain;border-radius:9px;background:var(--paper)}#clothing-photo-preview[hidden],#clothing-color-choice-label[hidden]{display:none}.clothing-link{grid-column:1;justify-self:start}
 .clothing-shopper-options{display:flex;flex-wrap:wrap;gap:8px 16px}.clothing-shopper-options label{display:flex;align-items:center;gap:6px;margin:0}.clothing-shopper-options input[type=checkbox]{width:auto;flex:none}
 #clothing-filters{display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 0}#clothing-filters[hidden]{display:none}#clothing-filters label{display:flex;align-items:center;gap:6px}#clothing-filters select{font:inherit;background:white;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
@@ -229,13 +229,6 @@
 <label>時間（可留空）<input name="time" type="time"></label>
 <p id="wish-schedule-status" role="status"></p>
 <div class="form-actions"><button class="primary" type="submit">加入並儲存</button><button class="soft" type="button" id="wish-schedule-cancel">取消</button></div></form></dialog>
-<dialog id="delay-editor" aria-labelledby="delay-heading"><form id="delay-form">
-<h2 id="delay-heading">延誤試算</h2>
-<label>延後幾分鐘<input name="minutes" type="number" min="1" max="360" step="1" value="30" required></label>
-<p>勾選「維持原時間」可保留固定行程。時間重疊時，可預覽縮短前一站的停留時間。</p>
-<label><input name="shorten" type="checkbox"> 縮短停留時間以保留下一站</label>
-<div id="delay-options"></div><p id="delay-status" role="status"></p>
-<div class="form-actions"><button class="primary" type="submit">套用到共用行程</button><button type="button" class="soft" id="delay-cancel">取消</button></div></form></dialog>
 <dialog id="editor"><form id="form"><h2 id="form-title"></h2><label>行程名稱<input name="title" required maxlength="120"></label><label>時間（可留空）<input name="time" type="time"></label><label>地點或 Google 地圖連結<input name="place" maxlength="500"></label><label>預計停留／移動時間<input name="duration" maxlength="60" placeholder="例如 30 分鐘"></label><label>行程優先度<select name="priority"><option value="">一般</option><option value="must">必去</option><option value="optional">有空再去</option></select></label><label>備註<textarea name="note" maxlength="1000" placeholder="交通方式、預留時間或待確認事項"></textarea></label><p id="edit-status" role="status"></p><div class="form-actions"><button class="primary" type="submit">儲存</button><button class="soft" type="button" id="cancel">取消</button><button class="soft danger" type="button" id="remove">刪除</button></div></form></dialog>
 <dialog id="copy-entry"><form id="copy-form"><h2>複製到其他天</h2><p id="copy-title"></p><label>目標日期<select id="copy-day" required></select></label><p id="copy-status" role="status"></p><div class="form-actions"><button type="submit" class="primary">複製並儲存</button><button type="button" class="soft" id="copy-cancel">取消</button></div></form></dialog><dialog id="login"><form id="auth-form"><h2 id="trip-auth-heading">旅伴登入</h2><label>英文帳號<input name="alias" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-z0-9][a-z0-9_]{1,23}" maxlength="24" required></label><label><span id="trip-password-label">密碼</span><input name="password" type="password" autocomplete="current-password" maxlength="128" required></label><label id="trip-password-confirm" hidden>確認密碼<input name="confirmation" type="password" autocomplete="new-password" disabled></label><p id="auth-status" role="status"></p><div class="form-actions"><button class="primary" type="submit">登入</button><button class="soft" type="button" id="login-close">取消</button></div></form></dialog><dialog id="history"><h2>修改紀錄</h2><div id="history-list"></div><button class="soft" id="history-close">關閉</button></dialog><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script>
 let days=[];
@@ -294,12 +287,6 @@ function render(){
     const copy=el('button','複製到其他天');
     copy.onclick=()=>openCopy(index);
     actions.append(copy);
-    if(member&&time){
-      const delay=el('button','延誤試算');
-      delay.type='button';
-      delay.onclick=()=>openDelay(index);
-      actions.append(delay);
-    }
     for(const [direction,label] of [[-1,'上移'],[1,'下移']]){
       const destination=index+direction;
       if(destination<0||destination>=items[active].length)continue;
@@ -456,7 +443,7 @@ async function saveChange(next,action,title,targetDay=active){
       const message=error.code==='40001'
         ?'旅伴剛更新了行程。請保留你輸入的內容，關閉視窗並按「更新行程」後再試。'
         :'儲存失敗，請稍後再試。';
-      (delayEditor.open?delayStatus:copyDialog.open?copyStatus:editor.open?errorBox:syncStatus).textContent=message;
+      (copyDialog.open?copyStatus:editor.open?errorBox:syncStatus).textContent=message;
       return false;
     }
     items=data.days;
@@ -612,7 +599,7 @@ async function init(){
   if(!api){syncStatus.textContent='共用資料庫尚未連線，請重新整理網頁再試。';document.querySelector('#day-title').textContent='無法載入行程';return;}
   api.auth.onAuthStateChange((event)=>{
     if(event==='SIGNED_OUT'){
-      member=null;wishMember=null;contributor=null;canEditWishes=false;loginAlias='';showAccess();void loadExpenses();if(clothingEditor.open)clothingEditor.close();void loadClothing();if(editor.open)editor.close();if(delayEditor.open)delayEditor.close();void loadSharedPrep();if(copyDialog.open)copyDialog.close();if(wishEditor.open)wishEditor.close();document.querySelector('#wish-photo-dialog').close();if(scheduleDialog.open)scheduleDialog.close();void refresh();void loadWishes();
+      member=null;wishMember=null;contributor=null;canEditWishes=false;loginAlias='';showAccess();void loadExpenses();if(clothingEditor.open)clothingEditor.close();void loadClothing();if(editor.open)editor.close();void loadSharedPrep();if(copyDialog.open)copyDialog.close();if(wishEditor.open)wishEditor.close();document.querySelector('#wish-photo-dialog').close();if(scheduleDialog.open)scheduleDialog.close();void refresh();void loadWishes();
     }
   });
   const {data}=await api.auth.getSession();
@@ -627,119 +614,6 @@ async function init(){
   setInterval(()=>{if(!document.hidden){void refresh();void loadWishes();void loadExpenses();void loadSharedPrep();}},15000);
 }
 
-
-const delayEditor=document.querySelector('#delay-editor');
-const delayForm=document.querySelector('#delay-form');
-const delayOptions=document.querySelector('#delay-options');
-const delayStatus=document.querySelector('#delay-status');
-const delaySubmit=delayForm.querySelector('[type=submit]');
-let delayDraft=null;
-
-function clockMinutes(time){
-  const [hours,minutes]=time.split(':').map(Number);
-  return hours*60+minutes;
-}
-
-function durationMinutes(value){
-  const hours=value.match(/(\d+(?:\.\d+)?)\s*(?:小時|h)/i);
-  const minutes=value.match(/(\d+)\s*(?:分鐘|分|m)/i);
-  return Number(hours?.[1]??0)*60+Number(minutes?.[1]??0);
-}
-
-function previewDelay(rows,start,offset,fixed,shorten=false){
-  const updated=rows.map(row=>row.slice());
-  const timed=[];
-  for(const [index,row] of rows.entries()){
-    if(!row[0])continue;
-    const old=clockMinutes(row[0]);
-    const next=old+(index>=start&&!fixed.has(index)?offset:0);
-    if(next>=1440)return {error:'有行程會跨到隔天，請保留原時間或減少延後分鐘。'};
-    updated[index][0]=String(Math.floor(next/60)).padStart(2,'0')+':'+String(next%60).padStart(2,'0');
-    timed.push({index,time:next,duration:durationMinutes(row[4]),old});
-  }
-  const overlaps=[];
-  for(let i=1;i<timed.length;i++){
-    const before=timed[i-1],after=timed[i];
-    const over=before.time+before.duration-after.time;
-    const oldOver=before.old+before.duration-after.old;
-    if(over<=Math.max(oldOver,0))continue;
-    const available=after.time-before.time;
-    if(shorten&&before.duration>0&&available>0){
-      updated[before.index][4]=available+' 分鐘';
-    }else{
-      overlaps.push({before:before.index,after:after.index,minutes:Math.ceil(over)});
-    }
-  }
-  return {updated,overlaps};
-}
-
-function renderDelay(){
-  if(!delayDraft)return;
-  const input=delayForm.elements.namedItem('minutes');
-  const fixed=new Set([...delayOptions.querySelectorAll('input:checked')].map(box=>Number(box.value)));
-  const result=input.validity.valid?previewDelay(delayDraft.rows,delayDraft.index,input.valueAsNumber,fixed,delayForm.elements.namedItem('shorten').checked):{error:'請輸入 1～360 分鐘。'};
-  for(const line of delayOptions.querySelectorAll('[data-delay-index]')){
-    const index=Number(line.dataset.delayIndex);
-    const row=delayDraft.rows[index];
-    const next=result.updated?.[index][0];
-    line.querySelector('span').textContent=row[0]+(next&&next!==row[0]?' → '+next:'')+'　'+row[1];
-  }
-  const warnings=result.overlaps?.map(({before,after,minutes})=>
-    '「'+delayDraft.rows[before][1]+'」會卡到「'+delayDraft.rows[after][1]+'」，需縮短或錯開 '+minutes+' 分鐘。');
-  const shortened=result.updated?.flatMap((row,i)=>row[4]!==delayDraft.rows[i][4]?['「'+row[1]+'」縮短為 '+row[4]+'。']:[]);
-  delayStatus.textContent=result.error??([...warnings??[],...shortened??[]].join(' ')||'可套用預覽中的新時間。');
-  delayStatus.classList.toggle('trip-delay-warning',Boolean(result.error||warnings?.length));
-  delaySubmit.disabled=Boolean(result.error||warnings?.length||!result.updated?.some((row,i)=>row[0]!==delayDraft.rows[i][0]||row[4]!==delayDraft.rows[i][4]));
-  return result;
-}
-
-function openDelay(index){
-  if(!member||busy||version===null)return;
-  delayDraft={index,day:active,revision:version,rows:items[active].map(row=>row.slice())};
-  delayForm.reset();
-  delayOptions.replaceChildren();
-  for(const [position,row] of delayDraft.rows.entries()){
-    if(position<index||!row[0])continue;
-    const line=el('div','');
-    line.className='trip-feature-row';
-    line.dataset.delayIndex=String(position);
-    const checkbox=el('input','');
-    checkbox.type='checkbox';
-    checkbox.value=String(position);
-    checkbox.checked=position!==index&&/(登機|起飛|Klook.*出發)/i.test(row[1]);
-    checkbox.defaultChecked=checkbox.checked;
-    const label=el('label','維持原時間');
-    label.prepend(checkbox);
-    line.append(el('span',''),label);
-    delayOptions.append(line);
-  }
-  renderDelay();
-  delayEditor.showModal();
-}
-
-document.querySelector('#delay-cancel').onclick=()=>delayEditor.close();
-delayForm.addEventListener('input',renderDelay);
-delayForm.onsubmit=async event=>{
-  event.preventDefault();
-  if(!delayDraft||busy||!member)return;
-  if(version!==delayDraft.revision||active!==delayDraft.day){
-    delayStatus.textContent='共用行程已更新，請關閉視窗後重新試算。';
-    return;
-  }
-  const result=renderDelay();
-  if(delaySubmit.disabled)return;
-  delaySubmit.disabled=true;
-  try{
-    if(await saveChange(result.updated,'edit','延後當日行程時間',delayDraft.day)){
-      delayEditor.close();
-      render();
-    }
-  }catch{
-    delayStatus.textContent='無法儲存，請稍後再試。';
-  }finally{
-    delaySubmit.disabled=false;
-  }
-};
 
 const prepView=document.querySelector('#preparation-view');
 const prepList=document.querySelector('#shared-prep-list');
