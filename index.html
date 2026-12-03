@@ -77,6 +77,17 @@
 #repayment-history[hidden]{display:none}
 .expense-even{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:#edf6ff;font-weight:700}.expense-even input{width:auto;flex:none}.expense-person input[readonly]{background:#f0f5fb}
 #trip-password-confirm[hidden]{display:none}
+.ledger-debt-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,270px);gap:18px;align-items:start}
+.trip-fx{min-width:0;padding:14px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(155deg,#eff7ff,#fff 76%);box-shadow:0 4px 14px #1838580a}
+.trip-fx-header,.trip-fx-fields{display:flex;align-items:center;gap:8px}
+.trip-fx-header{justify-content:space-between;margin-bottom:10px}
+.trip-fx-header h4{margin:0;font-size:16px}
+.trip-fx button{font-size:13px;padding:4px 9px}
+.trip-fx-fields label{display:grid;flex:1;min-width:0;gap:4px;font-size:13px;font-weight:650}
+.trip-fx-fields input{width:100%;min-width:0;border:1px solid #a8bdd2;border-radius:8px;padding:7px 8px;background:white;color:var(--ink);font:inherit;font-size:16px}
+.trip-fx output{display:block;min-height:33px;margin-top:8px;color:var(--green);font-size:22px;font-weight:750;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.trip-fx p{margin:3px 0;font-size:12px;color:var(--muted)}
+@media(max-width:680px){.ledger-debt-layout{grid-template-columns:minmax(0,1fr);gap:12px}.trip-fx{width:min(100%,360px)}}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
 <main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button><button type="button" id="show-hotel" aria-controls="hotel-view" aria-pressed="false">住宿資訊</button><button type="button" id="show-wishes" aria-controls="wish-view" aria-pressed="false">想吃・想買</button><button type="button" id="show-expenses" aria-controls="expense-view" aria-pressed="false">記帳</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
@@ -112,11 +123,30 @@
       <div id="expense-people" class="ledger-people"></div>
     </section>
     <section class="ledger-section" aria-labelledby="expense-debt-heading">
-      <h3 id="expense-debt-heading">誰欠誰</h3><p id="expense-pending" class="ledger-pending" hidden></p>
-      <ul id="expense-debts" class="ledger-debts"></ul>
-      <details id="repayment-history" class="expense-person-group" hidden>
-        <summary>還款紀錄</summary><ul id="repayment-list" class="ledger-debts"></ul>
-      </details>
+      <div class="ledger-debt-layout">
+        <div>
+          <h3 id="expense-debt-heading">誰欠誰</h3><p id="expense-pending" class="ledger-pending" hidden></p>
+          <ul id="expense-debts" class="ledger-debts"></ul>
+          <details id="repayment-history" class="expense-person-group" hidden>
+            <summary>還款紀錄</summary><ul id="repayment-list" class="ledger-debts"></ul>
+          </details>
+        </div>
+        <aside class="trip-fx" aria-labelledby="trip-fx-heading">
+          <div class="trip-fx-header">
+            <h4 id="trip-fx-heading">台幣・日幣換算</h4>
+            <button type="button" class="soft" id="trip-fx-refresh">更新匯率</button>
+          </div>
+          <div class="trip-fx-fields">
+            <label><span id="trip-fx-from">台幣金額</span><input id="trip-fx-amount" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></label>
+            <button type="button" class="soft" id="trip-fx-swap" aria-label="交換換算方向">⇄</button>
+          </div>
+          <output id="trip-fx-result" for="trip-fx-amount trip-fx-swap">—</output>
+          <p id="trip-fx-rate"></p>
+          <p id="trip-fx-status" role="status"></p>
+          <p><a href="https://rate.bot.com.tw/xrt?Lang=zh-TW" target="_blank" rel="noopener noreferrer">資料來源：臺灣銀行牌告匯率</a></p>
+          <p><a href="https://app.haotool.org/ratewise/" target="_blank" rel="noopener noreferrer">資料整理：匯率好工具 RateWise</a></p>
+        </aside>
+      </div>
     </section>
     <section class="ledger-section" aria-labelledby="expense-detail-heading">
       <h3 id="expense-detail-heading">支出明細</h3><div id="expense-list"></div>
@@ -942,9 +972,116 @@ for(const [toggle] of tripViews){
       button.setAttribute('aria-pressed',String(isActive));
     }
     if(toggle.id==='show-wishes')void loadWishes();
-    if(toggle.id==='show-expenses')void loadExpenses();
+    if(toggle.id==='show-expenses'){
+      void loadExpenses();
+      void refreshTripFx();
+    }
   };
 }
+
+
+const tripFxAmount=document.querySelector('#trip-fx-amount');
+const tripFxFrom=document.querySelector('#trip-fx-from');
+const tripFxResult=document.querySelector('#trip-fx-result');
+const tripFxRate=document.querySelector('#trip-fx-rate');
+const tripFxStatus=document.querySelector('#trip-fx-status');
+const tripFxRefresh=document.querySelector('#trip-fx-refresh');
+const tripFxSources=[
+  'https://raw.githubusercontent.com/haotool/app/data/public/rates/v3/',
+  'https://cdn.jsdelivr.net/gh/haotool/app@data/public/rates/v3/'
+];
+const tripFxTime=new Intl.DateTimeFormat('zh-TW',{
+  timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',
+  hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+});
+let tripFxFromTwd=true, tripFxQuote=null, tripFxCheckedAt=0;
+
+async function fetchTripFxJson(base,ref){
+  const url=new URL(ref?.path??'current.json',base);
+  if(!url.href.startsWith(base)||url.search||url.hash)throw Error('Invalid quote path');
+  const response=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(5500)});
+  if(!response.ok)throw Error('Quote unavailable');
+  if(!ref)return response.json();
+  const bytes=await response.arrayBuffer();
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  const hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+  if(hash!==ref.sha256)throw Error('Invalid quote checksum');
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+async function readTripFx(base){
+  const current=await fetchTripFxJson(base);
+  const manifest=await fetchTripFxJson(base,current.manifest);
+  const provider=manifest.providers.find(item=>item.providerId==='bot');
+  if(!provider?.snapshot)throw Error('Bank of Taiwan quote unavailable');
+  const snapshot=await fetchTripFxJson(base,provider.snapshot);
+  const quote=snapshot.quotes.find(item=>item.fromCurrency==='JPY'&&item.toCurrency==='TWD'&&
+    item.status==='available'&&item.sourceQuote?.deliveryMethod==='cash')?.sourceQuote;
+  const buy=Number(quote?.providerBuyPrice),sell=Number(quote?.providerSellPrice);
+  const published=Date.parse(quote?.sourcePublishedAt);
+  const checked=Date.parse(provider.lastSuccessfulCheckAt);
+  if(!(buy>0&&sell>=buy&&Number.isFinite(sell)&&Number.isFinite(published)))throw Error('Invalid cash quote');
+  return {buy,sell,published,checked:Number.isFinite(checked)?checked:published,available:provider.checkStatus==='ok'};
+}
+
+function renderTripFx(){
+  tripFxFrom.textContent=tripFxFromTwd?'台幣金額':'日幣金額';
+  const rate=tripFxFromTwd?tripFxQuote?.sell:tripFxQuote?.buy;
+  tripFxRate.textContent=rate
+    ? '現金'+(tripFxFromTwd?'賣出':'買入')+'價 · ¥1 = NT$'+rate.toFixed(4)
+    : '';
+  const amount=tripFxAmount.valueAsNumber;
+  const result=tripFxFromTwd?amount/rate:amount*rate;
+  tripFxResult.textContent=amount>=0&&Number.isFinite(result)
+    ? '約 '+(tripFxFromTwd?'¥':'NT$')+result.toLocaleString('zh-TW',{maximumFractionDigits:2})
+    : '—';
+}
+
+async function refreshTripFx(){
+  if(tripFxRefresh.disabled||Date.now()-tripFxCheckedAt<300000)return;
+  tripFxRefresh.disabled=true;
+  tripFxStatus.textContent='正在取得台銀牌告…';
+  let received=false;
+  try{
+    for(const base of tripFxSources){
+      try{
+        const quote=await readTripFx(base);
+        received=true;
+        if(!tripFxQuote||quote.published>=tripFxQuote.published)tripFxQuote=quote;
+        if(quote.available&&Date.now()-quote.checked<3600000)break;
+      }catch{ /* Try the other published endpoint. */ }
+    }
+    if(tripFxQuote){
+      const stale=!received||!tripFxQuote.available||Date.now()-tripFxQuote.checked>=3600000;
+      tripFxStatus.textContent=(stale?'同步延遲 · 最近取得的牌告 ':'掛牌時間 ')+tripFxTime.format(tripFxQuote.published);
+    }else{
+      tripFxStatus.textContent='暫時讀不到匯率，可開啟台銀牌告查詢。';
+    }
+    renderTripFx();
+  }finally{
+    tripFxCheckedAt=Date.now();
+    tripFxRefresh.disabled=false;
+  }
+}
+
+tripFxAmount.addEventListener('input',renderTripFx);
+document.querySelector('#trip-fx-swap').onclick=()=>{
+  tripFxFromTwd=!tripFxFromTwd;
+  renderTripFx();
+};
+tripFxRefresh.onclick=()=>{
+  const minutes=Math.ceil((300000-Date.now()+tripFxCheckedAt)/60000);
+  if(minutes>0&&tripFxQuote){
+    const existingStatus=tripFxStatus.textContent.split('（')[0];
+    tripFxStatus.textContent=existingStatus+'（約 '+minutes+' 分鐘後可再更新）';
+    return;
+  }
+  tripFxCheckedAt=0;
+  void refreshTripFx();
+};
+setInterval(()=>{
+  if(!document.hidden&&!document.querySelector('#expense-view').hidden)void refreshTripFx();
+},60000);
 
 const wishView=document.querySelector('#wish-view');
 const wishList=document.querySelector('#wish-list');
