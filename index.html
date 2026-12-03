@@ -1104,8 +1104,9 @@ colorLookupButton.onclick=async()=>{
   const url=clothingProductUrl(japanUrl||clothingForm.elements.namedItem('product_url').value.trim());
   const brand=clothingForm.elements.namedItem('brand').value;
   const code=clothingForm.elements.namedItem('product_code').value.trim();
-  const officialHost=brand==='GU'?'www.gu-global.com':'www.uniqlo.com';
-  if(!url||new URL(url).protocol!=='https:'||new URL(url).hostname!==officialHost){
+  const allowedHosts=brand==='GU'?['www.gu-global.com','m.gu-global.com']:['www.uniqlo.com'];
+  const page=url?new URL(url):null;
+  if(!page||page.protocol!=='https:'||!allowedHosts.includes(page.hostname)){
     colorLookupStatus.textContent='請貼與品牌相符的官方商品頁網址。';
     return;
   }
@@ -1115,7 +1116,18 @@ colorLookupButton.onclick=async()=>{
     const {data,error}=await api.functions.invoke('trip-clothing-colors',{body:{url,brand,code}});
     if(request!==colorLookupRequest||!clothingEditor.open)return;
     if(error||!Array.isArray(data?.colors)||!data.colors.length){
-      colorLookupStatus.textContent='讀不到商品頁的顏色，可直接手動填寫。台灣版 UNIQLO 網址可填六位數貨號後再試。';
+      const codeInUrl=page.searchParams.get('colorDisplayCode')??'';
+      if(/^\/(jp|tw)\/[a-z-]+\/products\/E\d{6}-\d{3}\/\d{2}\/?$/i.test(page.pathname)&&/^\d{2}$/.test(codeInUrl)){
+        const blank=el('option','請選擇要買的顏色');
+        blank.value='';
+        const option=el('option','採用網址內的色號 '+codeInUrl);
+        option.value=codeInUrl;
+        colorChoice.replaceChildren(blank,option);
+        colorChoiceLabel.hidden=false;
+        colorLookupStatus.textContent='暫時讀不到完整色表，可採用網址已選的色號或手動填寫。';
+      }else{
+        colorLookupStatus.textContent='讀不到商品頁的顏色，可手動填寫，或填六位數貨號和日本商品網址後再試。';
+      }
       return;
     }
     const blank=el('option','請選擇要買的顏色');
