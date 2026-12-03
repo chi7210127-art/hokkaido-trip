@@ -168,6 +168,7 @@
     <div class="clothing-shopper-options"><label><input type="checkbox" name="shoppers" value="芳語"> 芳語</label><label><input type="checkbox" name="shoppers" value="柏維"> 柏維</label><label><input type="checkbox" name="shoppers" value="威穎"> 威穎</label><label><input type="checkbox" name="shoppers" value="琪婕"> 琪婕</label></div>
   </fieldset>
   <label>商品網址（選填）<input name="product_url" type="url" maxlength="1000" placeholder="https://"></label>
+  <label>日本商品網址（選填）<input name="japan_product_url" type="url" maxlength="1000" placeholder="https://"></label>
   <button class="soft" type="button" id="clothing-color-lookup">讀取顏色</button>
   <p id="clothing-color-status" role="status"></p>
   <label id="clothing-color-choice-label" hidden>商品頁顏色<select id="clothing-color-choice"></select></label>
@@ -1087,7 +1088,7 @@ function resetColorLookup(){
   colorChoiceLabel.hidden=true;
 }
 
-for(const field of ['product_url','product_code','brand']){
+for(const field of ['product_url','japan_product_url','product_code','brand']){
   clothingForm.elements.namedItem(field).addEventListener('input',resetColorLookup);
 }
 
@@ -1099,7 +1100,8 @@ colorLookupButton.onclick=async()=>{
   if(!wishMember||clothingBusy)return;
   resetColorLookup();
   const request=++colorLookupRequest;
-  const url=clothingProductUrl(clothingForm.elements.namedItem('product_url').value.trim());
+  const japanUrl=clothingForm.elements.namedItem('japan_product_url').value.trim();
+  const url=clothingProductUrl(japanUrl||clothingForm.elements.namedItem('product_url').value.trim());
   const brand=clothingForm.elements.namedItem('brand').value;
   const code=clothingForm.elements.namedItem('product_code').value.trim();
   const officialHost=brand==='GU'?'www.gu-global.com':'www.uniqlo.com';
@@ -1244,9 +1246,10 @@ function renderClothing(){
         thumbnail.append(img);
         item.append(thumbnail);
       }
-      const url=clothingProductUrl(row.product_url);
-      if(url){
-        const link=el('a','開啟商品頁');
+      for(const [label,value] of [['開啟商品頁',row.product_url],['開啟日本商品頁',row.japan_product_url]]){
+        const url=clothingProductUrl(value);
+        if(!url)continue;
+        const link=el('a',label);
         link.href=url;
         link.target='_blank';
         link.rel='noopener noreferrer';
@@ -1296,7 +1299,7 @@ function openClothing(row=null){
   clothingError.textContent='';
   document.querySelector('#clothing-form-title').textContent=row?'編輯必買品':'新增必買品';
   if(row){
-    for(const field of ['brand','name','product_code','price_twd','color','size','product_url'])clothingForm.elements.namedItem(field).value=row[field]??'';
+    for(const field of ['brand','name','product_code','price_twd','color','size','product_url','japan_product_url'])clothingForm.elements.namedItem(field).value=row[field]??'';
     for(const checkbox of clothingForm.querySelectorAll('input[name=shoppers]'))checkbox.checked=row.shoppers?.includes(checkbox.value)??false;
   }
   clothingEditor.showModal();
@@ -1338,11 +1341,14 @@ clothingForm.onsubmit=event=>{
   values.size=values.size.trim();
   values.color=values.color.trim();
   values.shoppers=new FormData(clothingForm).getAll('shoppers');
-  const enteredUrl=values.product_url.trim();
-  values.product_url=clothingProductUrl(enteredUrl);
-  if(enteredUrl&&(!values.product_url||values.product_url.length>1000)){
-    clothingError.textContent='請填完整的 https:// 或 http:// 商品網址。';
-    return;
+  for(const field of ['product_url','japan_product_url']){
+    const enteredUrl=values[field].trim();
+    values[field]=clothingProductUrl(enteredUrl);
+    if(enteredUrl&&(!values[field]||values[field].length>1000)){
+      const label=field==='japan_product_url'?'日本商品網址':'商品網址';
+      clothingError.textContent='請填完整的 https:// 或 http:// '+label+'。';
+      return;
+    }
   }
   if(clothingPhotoChanged)values.photo=clothingPhoto;
   if(!values.name||!values.product_code){clothingError.textContent='請填品名和貨號。';return;}
