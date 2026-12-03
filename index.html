@@ -82,6 +82,7 @@
 .trip-settlement-header h4,.trip-settlement-card h5{margin:0;font-size:16px}
 .trip-settlement-header button{font-size:13px;padding:4px 9px}
 .trip-settlement p{margin:4px 0;font-size:12px;color:var(--muted)}
+.trip-priority{display:inline-block;padding:1px 8px;border-radius:999px;background:#e7f3ff;color:#245784;font-size:13px}.trip-priority.optional{background:#edf2f7;color:#40566e}.trip-feature-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 0;border-bottom:1px solid var(--line)}.trip-feature-row>span:first-child{flex:1;min-width:120px}.trip-feature-row select{max-width:100%;font:inherit}.trip-delay-warning{color:#963725}.trip-feature-list{padding:0 12px}.trip-feature-row label{margin:0}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
 <main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button><button type="button" id="show-hotel" aria-controls="hotel-view" aria-pressed="false">住宿資訊</button><button type="button" id="show-wishes" aria-controls="wish-view" aria-pressed="false">想吃・想買</button><button type="button" id="show-expenses" aria-controls="expense-view" aria-pressed="false">記帳</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
@@ -97,7 +98,10 @@
 <section><h3>手提行李</h3><p>行李箱 56 × 36 × 23 cm<br>手提袋 40 × 30 × 10 cm</p><p>一件手提行李＋一件個人隨身物品。</p></section>
 <section><h3>託運行李</h3><p>每件不超過 30 kg，外部長寬高合計不超過 203 cm。</p><p>表列受理時間為班機起飛前 2～2.5 小時。</p></section>
 </div>
-<p id="storage" role="status"></p><div class="prep checks" id="trip-checks">
+<section aria-labelledby="shared-prep-heading">
+<h3 id="shared-prep-heading">旅伴共同待辦</h3>
+<p id="shared-prep-status" role="status"></p><div id="shared-prep-list"></div>
+</section><p id="storage" role="status"></p><div class="prep checks" id="trip-checks">
 <fieldset><legend>報到準備</legend><label><input type="checkbox" value="passport">護照</label><label><input type="checkbox" value="entry">日本入境簽證（依個人資格確認）</label><label><input type="checkbox" value="out-checkin">去程線上報到</label><label><input type="checkbox" value="return-checkin">回程線上報到</label></fieldset>
 <fieldset><legend>待辦事項</legend><label><input type="checkbox" value="daily">日常用品</label><label><input type="checkbox" value="insurance">旅行保險</label><label><input type="checkbox" value="esim">eSIM</label><label><input type="checkbox" value="out-taxi">去程計程車</label><label><input type="checkbox" value="return-taxi">回程計程車</label></fieldset>
 </div>
@@ -117,7 +121,11 @@
       <div id="expense-people" class="ledger-people"></div>
     </section>
     <section class="ledger-section" aria-labelledby="expense-debt-heading">
-      <h3 id="expense-debt-heading">誰欠誰</h3><p id="expense-pending" class="ledger-pending" hidden></p>
+      <h3 id="expense-debt-heading">誰欠誰</h3>
+      <details id="expense-pending" class="expense-person-group" hidden>
+        <summary id="expense-pending-summary"></summary>
+        <div id="expense-pending-list" class="trip-feature-list"></div>
+      </details>
       <h4>原幣欠款明細</h4>
       <ul id="expense-debts" class="ledger-debts"></ul>
       <details class="expense-person-group trip-settlement">
@@ -176,7 +184,14 @@
 <label>時間（可留空）<input name="time" type="time"></label>
 <p id="wish-schedule-status" role="status"></p>
 <div class="form-actions"><button class="primary" type="submit">加入並儲存</button><button class="soft" type="button" id="wish-schedule-cancel">取消</button></div></form></dialog>
-<dialog id="editor"><form id="form"><h2 id="form-title"></h2><label>行程名稱<input name="title" required maxlength="120"></label><label>時間（可留空）<input name="time" type="time"></label><label>地點或 Google 地圖連結<input name="place" maxlength="500"></label><label>預計停留／移動時間<input name="duration" maxlength="60" placeholder="例如 30 分鐘"></label><label>備註<textarea name="note" maxlength="1000" placeholder="交通方式、預留時間或待確認事項"></textarea></label><p id="edit-status" role="status"></p><div class="form-actions"><button class="primary" type="submit">儲存</button><button class="soft" type="button" id="cancel">取消</button><button class="soft danger" type="button" id="remove">刪除</button></div></form></dialog>
+<dialog id="delay-editor" aria-labelledby="delay-heading"><form id="delay-form">
+<h2 id="delay-heading">延誤試算</h2>
+<label>延後幾分鐘<input name="minutes" type="number" min="1" max="360" step="1" value="30" required></label>
+<p>勾選「維持原時間」可保留固定行程。時間重疊時，可預覽縮短前一站的停留時間。</p>
+<label><input name="shorten" type="checkbox"> 縮短停留時間以保留下一站</label>
+<div id="delay-options"></div><p id="delay-status" role="status"></p>
+<div class="form-actions"><button class="primary" type="submit">套用到共用行程</button><button type="button" class="soft" id="delay-cancel">取消</button></div></form></dialog>
+<dialog id="editor"><form id="form"><h2 id="form-title"></h2><label>行程名稱<input name="title" required maxlength="120"></label><label>時間（可留空）<input name="time" type="time"></label><label>地點或 Google 地圖連結<input name="place" maxlength="500"></label><label>預計停留／移動時間<input name="duration" maxlength="60" placeholder="例如 30 分鐘"></label><label>行程優先度<select name="priority"><option value="">一般</option><option value="must">必去</option><option value="optional">有空再去</option></select></label><label>備註<textarea name="note" maxlength="1000" placeholder="交通方式、預留時間或待確認事項"></textarea></label><p id="edit-status" role="status"></p><div class="form-actions"><button class="primary" type="submit">儲存</button><button class="soft" type="button" id="cancel">取消</button><button class="soft danger" type="button" id="remove">刪除</button></div></form></dialog>
 <dialog id="copy-entry"><form id="copy-form"><h2>複製到其他天</h2><p id="copy-title"></p><label>目標日期<select id="copy-day" required></select></label><p id="copy-status" role="status"></p><div class="form-actions"><button type="submit" class="primary">複製並儲存</button><button type="button" class="soft" id="copy-cancel">取消</button></div></form></dialog><dialog id="login"><form id="auth-form"><h2 id="trip-auth-heading">旅伴登入</h2><label>英文帳號<input name="alias" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-z0-9][a-z0-9_]{1,23}" maxlength="24" required></label><label><span id="trip-password-label">密碼</span><input name="password" type="password" autocomplete="current-password" maxlength="128" required></label><label id="trip-password-confirm" hidden>確認密碼<input name="confirmation" type="password" autocomplete="new-password" disabled></label><p id="auth-status" role="status"></p><div class="form-actions"><button class="primary" type="submit">登入</button><button class="soft" type="button" id="login-close">取消</button></div></form></dialog><dialog id="history"><h2>修改紀錄</h2><div id="history-list"></div><button class="soft" id="history-close">關閉</button></dialog><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script>
 let days=[];
 const dates=document.querySelector('#dates'),timeline=document.querySelector('#timeline'),editor=document.querySelector('#editor'),form=document.querySelector('#form'),fields=form.elements,status=document.querySelector('#storage');
@@ -214,10 +229,15 @@ function render(){
   }
   timeline.replaceChildren();
   if(!items[active].length)timeline.append(el('p','今天還沒有行程。'));
-  items[active].forEach(([time,title,place,note,duration],index)=>{
+  items[active].forEach(([time,title,place,note,duration,priority],index)=>{
     const entry=el('article','');entry.className='entry';
     const clock=el(time?'time':'span',time||'待定');if(time)clock.dateTime=time;
     const content=el('div','');content.append(el('h3',title));
+    if(priority){
+      const badge=el('span',priority==='must'?'必去':'有空再去');
+      badge.className='trip-priority'+(priority==='optional'?' optional':'');
+      content.append(badge);
+    }
     if(duration)content.append(el('p','預計 '+duration));
     if(note)content.append(el('p',note));
     const actions=el('div','');actions.className='actions';
@@ -229,6 +249,12 @@ function render(){
     const copy=el('button','複製到其他天');
     copy.onclick=()=>openCopy(index);
     actions.append(copy);
+    if(member&&time){
+      const delay=el('button','延誤試算');
+      delay.type='button';
+      delay.onclick=()=>openDelay(index);
+      actions.append(delay);
+    }
     for(const [direction,label] of [[-1,'上移'],[1,'下移']]){
       const destination=index+direction;
       if(destination<0||destination>=items[active].length)continue;
@@ -249,6 +275,7 @@ function openEditor(index){
   selected=index;
   const values=items[active][index]||['','','','',''];
   ['time','title','place','note','duration'].forEach((name,i)=>{fields.namedItem(name).value=values[i];});
+  fields.namedItem('priority').value=values[5]??'';
   document.querySelector('#form-title').textContent=index<0?'新增行程':'編輯行程';
   document.querySelector('#remove').hidden=index<0;
   editor.showModal();
@@ -258,6 +285,7 @@ form.onsubmit=async event=>{
   event.preventDefault();
   const row=['time','title','place','note','duration'].map(name=>fields.namedItem(name).value.trim());
   if(!row[1]){fields.namedItem('title').focus();return;}
+  if(fields.namedItem('priority').value)row.push(fields.namedItem('priority').value);
   const rows=items[active].slice();
   if(selected<0)rows.push(row);else rows[selected]=row;
   if(await saveChange(rows,selected<0?'add':'edit',row[1])){editor.close();render();}
@@ -383,7 +411,7 @@ async function saveChange(next,action,title,targetDay=active){
       const message=error.code==='40001'
         ?'旅伴剛更新了行程。請保留你輸入的內容，關閉視窗並按「更新行程」後再試。'
         :'儲存失敗，請稍後再試。';
-      (copyDialog.open?copyStatus:editor.open?errorBox:syncStatus).textContent=message;
+      (delayEditor.open?delayStatus:copyDialog.open?copyStatus:editor.open?errorBox:syncStatus).textContent=message;
       return false;
     }
     items=data.days;
@@ -451,7 +479,7 @@ authForm.onsubmit=async event=>{
     }
     loginAlias=alias;
     if(authSetup)history.replaceState(null,'',location.pathname+location.search);
-    authForm.reset();login.close();showAccess();await refresh();void loadWishes();void loadExpenses();
+    authForm.reset();login.close();showAccess();await refresh();void loadWishes();void loadExpenses();void loadSharedPrep();
   }catch{
     authStatus.textContent='連線中斷，請稍後再試。';
   }finally{button.disabled=false;}
@@ -500,12 +528,13 @@ document.querySelector('#history-button').onclick=async()=>{syncMenu.open=false;
           details.append(el('p','原順序：'+log.before_rows.map(entry=>entry[1]).join(' → ')));
           details.append(el('p','新順序：'+log.after_rows.map(entry=>entry[1]).join(' → ')));
         }else if(log.action==='edit'&&log.before_rows.length===log.after_rows.length){
-          const fieldLabels=['時間','行程名稱','地點／地圖','備註','預計停留／移動時間'];
+          const fieldLabels=['時間','行程名稱','地點／地圖','備註','預計停留／移動時間','行程優先度'];
           for(const [index,oldEntry] of log.before_rows.entries()){
             const newEntry=log.after_rows[index];
             const changes=fieldLabels.flatMap((label,field)=>{
-              const beforeValue=oldEntry[field]||'';
-              const afterValue=newEntry[field]||'';
+              const display=value=>field===5?({must:'必去',optional:'有空再去'}[value]??'一般'):(value||'');
+              const beforeValue=display(oldEntry[field]);
+              const afterValue=display(newEntry[field]);
               return beforeValue===afterValue?[]:[label+'：'+(beforeValue||'未填')+' → '+(afterValue||'未填')];
             });
             if(!changes.length)continue;
@@ -538,7 +567,7 @@ async function init(){
   if(!api){syncStatus.textContent='共用資料庫尚未連線，請重新整理網頁再試。';document.querySelector('#day-title').textContent='無法載入行程';return;}
   api.auth.onAuthStateChange((event)=>{
     if(event==='SIGNED_OUT'){
-      member=null;wishMember=null;contributor=null;canEditWishes=false;loginAlias='';showAccess();void loadExpenses();if(editor.open)editor.close();if(copyDialog.open)copyDialog.close();if(wishEditor.open)wishEditor.close();document.querySelector('#wish-photo-dialog').close();if(scheduleDialog.open)scheduleDialog.close();void refresh();void loadWishes();
+      member=null;wishMember=null;contributor=null;canEditWishes=false;loginAlias='';showAccess();void loadExpenses();if(editor.open)editor.close();if(delayEditor.open)delayEditor.close();void loadSharedPrep();if(copyDialog.open)copyDialog.close();if(wishEditor.open)wishEditor.close();document.querySelector('#wish-photo-dialog').close();if(scheduleDialog.open)scheduleDialog.close();void refresh();void loadWishes();
     }
   });
   const {data}=await api.auth.getSession();
@@ -550,8 +579,190 @@ async function init(){
   await refresh();
   void loadWishes();
   void loadExpenses();
-  setInterval(()=>{if(!document.hidden){void refresh();void loadWishes();void loadExpenses();}},15000);
+  setInterval(()=>{if(!document.hidden){void refresh();void loadWishes();void loadExpenses();void loadSharedPrep();}},15000);
 }
+
+
+const delayEditor=document.querySelector('#delay-editor');
+const delayForm=document.querySelector('#delay-form');
+const delayOptions=document.querySelector('#delay-options');
+const delayStatus=document.querySelector('#delay-status');
+const delaySubmit=delayForm.querySelector('[type=submit]');
+let delayDraft=null;
+
+function clockMinutes(time){
+  const [hours,minutes]=time.split(':').map(Number);
+  return hours*60+minutes;
+}
+
+function durationMinutes(value){
+  const hours=value.match(/(\d+(?:\.\d+)?)\s*(?:小時|h)/i);
+  const minutes=value.match(/(\d+)\s*(?:分鐘|分|m)/i);
+  return Number(hours?.[1]??0)*60+Number(minutes?.[1]??0);
+}
+
+function previewDelay(rows,start,offset,fixed,shorten=false){
+  const updated=rows.map(row=>row.slice());
+  const timed=[];
+  for(const [index,row] of rows.entries()){
+    if(!row[0])continue;
+    const old=clockMinutes(row[0]);
+    const next=old+(index>=start&&!fixed.has(index)?offset:0);
+    if(next>=1440)return {error:'有行程會跨到隔天，請保留原時間或減少延後分鐘。'};
+    updated[index][0]=String(Math.floor(next/60)).padStart(2,'0')+':'+String(next%60).padStart(2,'0');
+    timed.push({index,time:next,duration:durationMinutes(row[4]),old});
+  }
+  const overlaps=[];
+  for(let i=1;i<timed.length;i++){
+    const before=timed[i-1],after=timed[i];
+    const over=before.time+before.duration-after.time;
+    const oldOver=before.old+before.duration-after.old;
+    if(over<=Math.max(oldOver,0))continue;
+    const available=after.time-before.time;
+    if(shorten&&before.duration>0&&available>0){
+      updated[before.index][4]=available+' 分鐘';
+    }else{
+      overlaps.push({before:before.index,after:after.index,minutes:Math.ceil(over)});
+    }
+  }
+  return {updated,overlaps};
+}
+
+function renderDelay(){
+  if(!delayDraft)return;
+  const input=delayForm.elements.namedItem('minutes');
+  const fixed=new Set([...delayOptions.querySelectorAll('input:checked')].map(box=>Number(box.value)));
+  const result=input.validity.valid?previewDelay(delayDraft.rows,delayDraft.index,input.valueAsNumber,fixed,delayForm.elements.namedItem('shorten').checked):{error:'請輸入 1～360 分鐘。'};
+  for(const line of delayOptions.querySelectorAll('[data-delay-index]')){
+    const index=Number(line.dataset.delayIndex);
+    const row=delayDraft.rows[index];
+    const next=result.updated?.[index][0];
+    line.querySelector('span').textContent=row[0]+(next&&next!==row[0]?' → '+next:'')+'　'+row[1];
+  }
+  const warnings=result.overlaps?.map(({before,after,minutes})=>
+    '「'+delayDraft.rows[before][1]+'」會卡到「'+delayDraft.rows[after][1]+'」，需縮短或錯開 '+minutes+' 分鐘。');
+  const shortened=result.updated?.flatMap((row,i)=>row[4]!==delayDraft.rows[i][4]?['「'+row[1]+'」縮短為 '+row[4]+'。']:[]);
+  delayStatus.textContent=result.error??([...warnings??[],...shortened??[]].join(' ')||'可套用預覽中的新時間。');
+  delayStatus.classList.toggle('trip-delay-warning',Boolean(result.error||warnings?.length));
+  delaySubmit.disabled=Boolean(result.error||warnings?.length||!result.updated?.some((row,i)=>row[0]!==delayDraft.rows[i][0]||row[4]!==delayDraft.rows[i][4]));
+  return result;
+}
+
+function openDelay(index){
+  if(!member||busy||version===null)return;
+  delayDraft={index,day:active,revision:version,rows:items[active].map(row=>row.slice())};
+  delayForm.reset();
+  delayOptions.replaceChildren();
+  for(const [position,row] of delayDraft.rows.entries()){
+    if(position<index||!row[0])continue;
+    const line=el('div','');
+    line.className='trip-feature-row';
+    line.dataset.delayIndex=String(position);
+    const checkbox=el('input','');
+    checkbox.type='checkbox';
+    checkbox.value=String(position);
+    checkbox.checked=position!==index&&/(登機|起飛|Klook.*出發)/i.test(row[1]);
+    checkbox.defaultChecked=checkbox.checked;
+    const label=el('label','維持原時間');
+    label.prepend(checkbox);
+    line.append(el('span',''),label);
+    delayOptions.append(line);
+  }
+  renderDelay();
+  delayEditor.showModal();
+}
+
+document.querySelector('#delay-cancel').onclick=()=>delayEditor.close();
+delayForm.addEventListener('input',renderDelay);
+delayForm.onsubmit=async event=>{
+  event.preventDefault();
+  if(!delayDraft||busy||!member)return;
+  if(version!==delayDraft.revision||active!==delayDraft.day){
+    delayStatus.textContent='共用行程已更新，請關閉視窗後重新試算。';
+    return;
+  }
+  const result=renderDelay();
+  if(delaySubmit.disabled)return;
+  delaySubmit.disabled=true;
+  try{
+    if(await saveChange(result.updated,'edit','延後當日行程時間',delayDraft.day)){
+      delayEditor.close();
+      render();
+    }
+  }catch{
+    delayStatus.textContent='無法儲存，請稍後再試。';
+  }finally{
+    delaySubmit.disabled=false;
+  }
+};
+
+const prepView=document.querySelector('#preparation-view');
+const prepList=document.querySelector('#shared-prep-list');
+const prepStatus=document.querySelector('#shared-prep-status');
+let prepLoading=false,prepSaving=false;
+async function loadSharedPrep(){
+  if(prepView.hidden||!api||prepLoading||prepSaving)return;
+  const user=(member??contributor)?.id;
+  if(!user){
+    prepList.replaceChildren();
+    prepStatus.textContent='登入後可查看並認領共同待辦。';
+    return;
+  }
+  if(prepList.contains(document.activeElement))return;
+  prepLoading=true;
+  try{
+    const {data,error}=await api.from('hokkaido_prep_tasks').select('*').order('sort_order');
+    if((member??contributor)?.id!==user)return;
+    if(error){prepStatus.textContent='無法讀取共同待辦，請稍後再試。';return;}
+    prepList.replaceChildren();
+    prepStatus.textContent='';
+    for(const task of data){
+      const row=el('div','');
+      row.className='trip-feature-row';
+      const assignee=el('select','');
+      assignee.setAttribute('aria-label',task.label+' 負責人');
+      for(const name of ['',...expenseRoster]){
+        const option=el('option',name||'未認領');
+        option.value=name;
+        assignee.append(option);
+      }
+      assignee.value=task.assignee??'';
+      const done=el('input','');
+      done.type='checkbox';
+      done.checked=task.done;
+      const label=el('label','完成');
+      label.prepend(done);
+      done.setAttribute('aria-label',task.label+' 已完成');
+      const save=async changes=>{
+        if(prepSaving){assignee.value=task.assignee??'';done.checked=task.done;return;}
+        prepSaving=true;
+        assignee.disabled=done.disabled=true;
+        let message='';
+        try{
+          const {data,error}=await api.from('hokkaido_prep_tasks').update({...changes,revision:task.revision+1})
+            .eq('key',task.key).eq('revision',task.revision).select('key').maybeSingle();
+          if((member??contributor)?.id!==user)return;
+          message=error?'無法儲存待辦，請再試一次。':data?'已更新共同待辦。':'旅伴剛更新了這筆，請確認最新內容。';
+        }catch{
+          message='連線中斷，請確認待辦狀態。';
+        }finally{
+          prepSaving=false;
+          assignee.disabled=done.disabled=false;
+        }
+        if(prepList.contains(document.activeElement))document.activeElement.blur();
+        await loadSharedPrep();
+        if((member??contributor)?.id===user&&message&&!prepStatus.textContent)prepStatus.textContent=message;
+      };
+      assignee.onchange=()=>void save({assignee:assignee.value||null});
+      done.onchange=()=>void save({done:done.checked});
+      row.append(el('span',task.label),assignee,label);
+      prepList.append(row);
+    }
+  }finally{
+    prepLoading=false;
+  }
+}
+
 
 const copyDialog=document.querySelector('#copy-entry');
 const copyDay=document.querySelector('#copy-day');
@@ -601,6 +812,7 @@ for(const [toggle] of tripViews){
       button.setAttribute('aria-pressed',String(isActive));
     }
     if(toggle.id==='show-wishes')void loadWishes();
+    if(toggle.id==='show-preparation')void loadSharedPrep();
     if(toggle.id==='show-expenses'){
       void loadExpenses();
       void refreshTripFx();
@@ -1330,12 +1542,30 @@ function renderExpenses(){
   renderExpensePeople(document.querySelector('#expense-people'),people,expenseOwnCosts(expenseRows),expenseTransfers(debts));
   const list=document.querySelector('#expense-list');
   const pending=document.querySelector('#expense-pending');
-  const pendingCount=expenseRows.filter(row=>{
+  const pendingRows=expenseRows.filter(row=>{
     const {payments,shares}=expenseLines(row);
-    return (row.payments!=null||shares.length>0)&&expenseSum(payments)!==expenseSum(shares);
-  }).length;
-  pending.hidden=pendingCount===0;
-  pending.textContent=pendingCount?'有 '+pendingCount+' 筆支出尚未分攤完，暫不列入欠款。':'';
+    return expenseSum(payments)!==expenseSum(shares);
+  });
+  pending.hidden=pendingRows.length===0;
+  document.querySelector('#expense-pending-summary').textContent='待分攤 · '+pendingRows.length+' 筆';
+  const pendingList=document.querySelector('#expense-pending-list');
+  pendingList.replaceChildren();
+  for(const expense of pendingRows){
+    const {payments,shares}=expenseLines(expense);
+    const difference=expenseSum(payments)-expenseSum(shares);
+    const row=el('div','');
+    row.className='trip-feature-row';
+    row.append(el('span',expense.item+' · '+expense.expense_date));
+    row.append(el('strong',(difference<0n?'多分攤 ':'待分攤 ')+repaymentMoney(expense.currency,difference<0n?-difference:difference)));
+    if(member){
+      const edit=el('button','補分攤');
+      edit.type='button';
+      edit.className='soft';
+      edit.onclick=()=>openExpense(expense);
+      row.append(edit);
+    }
+    pendingList.append(row);
+  }
   const debtList=document.querySelector('#expense-debts');
   debtList.replaceChildren();
   const pairs=settlementByPair(debts);
