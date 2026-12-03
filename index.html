@@ -167,8 +167,9 @@
   <label>中文品名<input name="name" maxlength="120"></label>
   <label>日文品名<input name="name_ja" maxlength="120"></label>
   <label>貨號<input name="product_code" maxlength="60" required autocapitalize="off" spellcheck="false"></label>
-  <label>台幣價格（NT$）<input name="price_twd" type="number" min="0" max="999999999" step="0.01" inputmode="decimal"></label>
-  <label>日幣價格（¥）<input name="price_jpy" type="number" min="0" max="999999999" step="0.01" inputmode="decimal"></label>
+  <label>數量<input name="quantity" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric" required></label>
+  <label>台幣單價（NT$）<input name="price_twd" type="number" min="0" max="999999999" step="0.01" inputmode="decimal"></label>
+  <label>日幣單價（¥）<input name="price_jpy" type="number" min="0" max="999999999" step="0.01" inputmode="decimal"></label>
   <label>顏色（選填）<input name="color" list="clothing-color-options" maxlength="60" placeholder="例如 09 BLACK"></label>
   <datalist id="clothing-color-options"><option value="黑色"></option><option value="白色"></option><option value="灰色"></option><option value="米色"></option><option value="棕色"></option><option value="藍色"></option><option value="深藍"></option><option value="紅色"></option><option value="粉色"></option><option value="綠色"></option><option value="紫色"></option><option value="黃色"></option></datalist>
   <label>尺寸（選填）<input name="size" maxlength="60" placeholder="例如 M、L 或 25 cm"></label>
@@ -1320,7 +1321,7 @@ function renderClothing(){
       const prices=[row.price_twd==null?'':repaymentMoney('TWD',minorMoney(row.price_twd)??0n),
         row.price_jpy==null?'':repaymentMoney('JPY',minorMoney(row.price_jpy)??0n)].filter(Boolean);
       item.append(el('h3',displayName),el('p',[row.name&&row.name_ja?row.name_ja:'','貨號 '+row.product_code,
-        row.color?'顏色 '+row.color:'',row.size?'尺寸 '+row.size:'',
+        row.color?'顏色 '+row.color:'',row.size?'尺寸 '+row.size:'','數量 '+(row.quantity??1),
         row.shoppers?.length?'想買：'+row.shoppers.join('、'):'',row.bought?'已買':'待買'
       ].filter(Boolean).join(' · ')),
         el('strong',prices.join(' · ')));
@@ -1333,6 +1334,14 @@ function renderClothing(){
         edit.onclick=()=>openClothing(row);
         bought.onclick=()=>void mutateClothing(()=>api.from('hokkaido_clothing_wishes').update({bought:!row.bought}).eq('id',row.id).select().single());
         actions.append(edit,bought);
+      }
+      if(wishMember){
+        const copy=el('button','複製');
+        copy.type='button';
+        copy.className='soft';
+        copy.setAttribute('aria-label','複製 '+displayName);
+        copy.onclick=()=>openClothing(row,true);
+        actions.append(copy);
       }
       if(canEditWishes||ownsContribution(row)){
         const remove=el('button','刪除');
@@ -1403,21 +1412,22 @@ async function loadClothing(){
   }
 }
 
-function openClothing(row=null){
-  if(!wishMember||clothingBusy||(row&&!canEditWishes))return;
-  clothingEditId=row?.id??null;
+function openClothing(row=null,duplicate=false){
+  if(!wishMember||clothingBusy||(row&&!duplicate&&!canEditWishes))return;
+  clothingEditId=duplicate?null:(row?.id??null);
   clothingForm.reset();
   resetColorLookup();
   resetProductLookup();
   ++clothingPhotoRequest;
-  clothingPhotoChanged=false;
+  clothingPhotoChanged=duplicate;
   clothingPhotoLoading=false;
   clothingSubmit.disabled=false;
   setClothingPhoto(photoPattern.test(row?.photo??'')?row.photo:'');
   clothingError.textContent='';
-  document.querySelector('#clothing-form-title').textContent=row?'編輯必買品':'新增必買品';
+  document.querySelector('#clothing-form-title').textContent=duplicate?'複製必買品':row?'編輯必買品':'新增必買品';
   if(row){
     for(const field of ['brand','name','name_ja','product_code','price_twd','price_jpy','color','size','product_url','japan_product_url','official_thumbnail'])clothingForm.elements.namedItem(field).value=row[field]??'';
+    clothingForm.elements.namedItem('quantity').value=row.quantity??1;
     for(const checkbox of clothingForm.querySelectorAll('input[name=shoppers]'))checkbox.checked=row.shoppers?.includes(checkbox.value)??false;
   }
   showOfficialClothingPreview();
@@ -1457,6 +1467,11 @@ clothingForm.onsubmit=event=>{
   const values=Object.fromEntries(new FormData(clothingForm));
   values.name=values.name.trim();
   values.name_ja=values.name_ja.trim();
+  values.quantity=Number(values.quantity);
+  if(!Number.isInteger(values.quantity)||values.quantity<1||values.quantity>9999){
+    clothingError.textContent='數量請填 1～9999 的整數。';
+    return;
+  }
   values.price_twd=values.price_twd===''?null:values.price_twd;
   values.price_jpy=values.price_jpy===''?null:values.price_jpy;
   const thumbnail=values.official_thumbnail.trim();
