@@ -1054,16 +1054,11 @@ function planTripTransfers(pairs,rate,currency){
     incoming.set(to,(incoming.get(to)??0n)+amount);
   }
 
-  // A recipient can redirect incoming money to cover their own outgoing debts.
-  // Keep outgoing payments separate when the recipient must contribute their own funds.
-  const redirects=new Set();
   for(const [person,amount] of incoming){
     const owed=outstanding.get(person)??0n;
-    if(owed>0n&&amount>=owed){
-      redirects.add(person);
-      incoming.set(person,amount-owed);
-      outstanding.set(person,0n);
-    }
+    const offset=amount<owed?amount:owed;
+    incoming.set(person,amount-offset);
+    outstanding.set(person,owed-offset);
   }
 
   const transfers=new Map();
@@ -1073,8 +1068,7 @@ function planTripTransfers(pairs,rate,currency){
       const queue=[from];
       let to=null;
       for(const person of queue){
-        if(person!==from&&(incoming.get(person)??0n)>0n&&!redirects.has(person)){to=person;break;}
-        if(person!==from&&!redirects.has(person))continue;
+        if((incoming.get(person)??0n)>0n){to=person;break;}
         for(const edge of outgoing.get(person)??[]){
           if(edge.left&&!paths.has(edge.to)){
             paths.set(edge.to,[...paths.get(person),edge]);
@@ -1082,7 +1076,6 @@ function planTripTransfers(pairs,rate,currency){
           }
         }
       }
-      if(to===null)to=queue.find(person=>person!==from&&(incoming.get(person)??0n)>0n);
       if(!to)break;
       const edges=paths.get(to);
       const pay=outstanding.get(from),receive=incoming.get(to);
