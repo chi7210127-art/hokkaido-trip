@@ -142,6 +142,7 @@
             <ul id="trip-settlement-jpy" class="ledger-debts"></ul>
           </div>
         </div>
+        <p>已合併可直接轉付的欠款。選一種幣別還款即可。</p>
         <p id="trip-fx-rate"></p>
         <p id="trip-fx-status" role="status"></p>
         <p><a href="https://rate.bot.com.tw/xrt?Lang=zh-TW" target="_blank" rel="noopener noreferrer">臺灣銀行牌告匯率</a> · <a href="https://app.haotool.org/ratewise/" target="_blank" rel="noopener noreferrer">資料整理：匯率好工具 RateWise</a></p>
@@ -1035,6 +1036,86 @@ function settlementByPair(debts){
   return [...pairs.values()];
 }
 
+
+function planTripTransfers(pairs,rate,currency){
+  const scale=10000n;
+  const divisor=currency==='TWD'?scale:rate;
+  const outgoing=new Map();
+  const incoming=new Map(),outstanding=new Map();
+  for(const pair of pairs){
+    const net=pair.TWD*scale+pair.JPY*rate;
+    const sign=net<0n?-1n:1n;
+    const amount=(net*sign+divisor/2n)/divisor;
+    if(!amount)continue;
+    const [from,to]=sign<0n?[pair.second,pair.first]:[pair.first,pair.second];
+    if(!outgoing.has(from))outgoing.set(from,[]);
+    outgoing.get(from).push({from,to,amount,left:amount,twd:sign*pair.TWD,jpy:sign*pair.JPY});
+    outstanding.set(from,(outstanding.get(from)??0n)+amount);
+    incoming.set(to,(incoming.get(to)??0n)+amount);
+  }
+
+  // A recipient can redirect incoming money to cover their own outgoing debts.
+  // Keep outgoing payments separate when the recipient must contribute their own funds.
+  const redirects=new Set();
+  for(const [person,amount] of incoming){
+    const owed=outstanding.get(person)??0n;
+    if(owed>0n&&amount>=owed){
+      redirects.add(person);
+      incoming.set(person,amount-owed);
+      outstanding.set(person,0n);
+    }
+  }
+
+  const transfers=new Map();
+  for(const from of [...outstanding.keys()].sort()){
+    while(outstanding.get(from)>0n){
+      const paths=new Map([[from,[]]]);
+      const queue=[from];
+      let to=null;
+      for(const person of queue){
+        if(person!==from&&(incoming.get(person)??0n)>0n&&!redirects.has(person)){to=person;break;}
+        if(person!==from&&!redirects.has(person))continue;
+        for(const edge of outgoing.get(person)??[]){
+          if(edge.left&&!paths.has(edge.to)){
+            paths.set(edge.to,[...paths.get(person),edge]);
+            queue.push(edge.to);
+          }
+        }
+      }
+      if(to===null)to=queue.find(person=>person!==from&&(incoming.get(person)??0n)>0n);
+      if(!to)break;
+      const edges=paths.get(to);
+      const pay=outstanding.get(from),receive=incoming.get(to);
+      const amount=edges.reduce((limit,edge)=>limit<edge.left?limit:edge.left,pay<receive?pay:receive);
+      for(const edge of edges)edge.left-=amount;
+      outstanding.set(from,pay-amount);
+      incoming.set(to,receive-amount);
+      const key=JSON.stringify([from,to]);
+      if(!transfers.has(key))transfers.set(key,{from,to,amount:0n,routes:[]});
+      const transfer=transfers.get(key);
+      transfer.amount+=amount;
+      transfer.routes.push({amount,edges});
+    }
+  }
+  return [...transfers.values()];
+}
+
+function routedRepaymentParts(routes,currency,amount){
+  const paidByEdge=new Map();
+  for(const route of routes){
+    const paid=amount<route.amount?amount:route.amount;
+    for(const edge of route.edges)paidByEdge.set(edge,(paidByEdge.get(edge)??0n)+paid);
+    amount-=paid;
+    if(!amount)break;
+  }
+  return [...paidByEdge].map(([edge,paid])=>{
+    const remaining=edge.amount-paid;
+    return {payer:edge.from,payee:edge.to,
+      twd:decimalMoney(edge.twd-(currency==='TWD'?remaining:0n)),
+      jpy:decimalMoney(edge.jpy-(currency==='JPY'?remaining:0n))};
+  });
+}
+
 function renderTripSettlements(){
   const pairs=settlementByPair(tripSettlementDebts);
   const cashRate=tripFxQuote?.sell;
@@ -1049,22 +1130,17 @@ function renderTripSettlements(){
       list.append(el('li','取得匯率後顯示。'));
       continue;
     }
-    const divisor=currency==='TWD'?scale:rate;
-    for(const pair of pairs){
-      const net=pair.TWD*scale+pair.JPY*rate;
-      const amount=((net<0n?-net:net)+divisor/2n)/divisor;
-      if(amount===0n)continue;
-      const [from,to]=net<0n?[pair.second,pair.first]:[pair.first,pair.second];
+    const transfers=rate>0n?planTripTransfers(pairs,rate,currency):[];
+    for(const {from,to,amount,routes} of transfers){
       const row=el('li','');
       const actions=el('div','');
       actions.className='repayment-actions';
       actions.append(el('strong',repaymentMoney(currency,amount)));
-      if(member&&repaymentsReady&&amount<=99999999900n){
+      if(member&&repaymentsReady){
         const button=el('button','記錄還款');
         button.type='button';
         button.className='soft';
-        const sign=net<0n?-1n:1n;
-        const fx={rate:cashRate.toFixed(4),published:tripFxQuote.published,twd:sign*pair.TWD,jpy:sign*pair.JPY};
+        const fx={rate:cashRate.toFixed(4),published:tripFxQuote.published,routes};
         button.onclick=()=>openRepayment({from,to,[currency]:amount},currency,fx);
         actions.append(button);
       }
@@ -1514,9 +1590,9 @@ function expenseDebts(rows,repayments=[]){
     }
   }
   for(const repayment of repayments){
-    for(const currency of ['TWD','JPY']){
-      const offset=repaymentOffset(repayment,currency);
-      if(offset)add(repayment.paid_by,repayment.paid_to,currency,-offset);
+    for(const part of repaymentParts(repayment)){
+      if(part.twd)add(part.payer,part.payee,'TWD',-part.twd);
+      if(part.jpy)add(part.payer,part.payee,'JPY',-part.jpy);
     }
   }
   const debts=[];
@@ -1728,7 +1804,7 @@ function renderRepayments(){
       remove.onclick=()=>removeRepayment(entry,remove);
       actions.append(remove);
     }
-    const fxNote=entry.fx_rate==null?'':' · 跨幣別結清（¥1 = NT$'+Number(entry.fx_rate).toFixed(4)+'）';
+    const fxNote=entry.fx_rate==null?'':' · 跨幣別還款（¥1 = NT$'+Number(entry.fx_rate).toFixed(4)+'）';
     row.append(el('span',repaymentDate.format(new Date(entry.created_at))+' · '+entry.paid_by+' 還給 '+entry.paid_to+fxNote),actions);
     list.append(row);
   }
@@ -1756,18 +1832,27 @@ async function removeRepayment(entry,button){
   }finally{expenseSaving=false;button.disabled=false;}
 }
 
-function repaymentOffset(row,currency){
-  if(row.fx_rate==null)return row.currency===currency?(minorMoney(row.amount)??0n):0n;
-  const value=String(currency==='TWD'?row.fx_twd_offset:row.fx_jpy_offset);
-  return value.startsWith('-')?-(minorMoney(value.slice(1))??0n):(minorMoney(value)??0n);
+function repaymentParts(row){
+  const signedMinor=value=>{
+    const string=String(value??0);
+    return string.startsWith('-')?-(minorMoney(string.slice(1))??0n):(minorMoney(string)??0n);
+  };
+  const parts=row.fx_parts??[{payer:row.paid_by,payee:row.paid_to,
+    twd:row.fx_twd_offset??(row.currency==='TWD'?row.amount:0),
+    jpy:row.fx_jpy_offset??(row.currency==='JPY'?row.amount:0)}];
+  return parts.map(part=>({...part,twd:signedMinor(part.twd),jpy:signedMinor(part.jpy)}));
 }
 
 function currentRepaymentNet(from,to,currency){
-  return repaymentRows.reduce((sum,row)=>{
-    if(row.paid_by===from&&row.paid_to===to)return sum+repaymentOffset(row,currency);
-    if(row.paid_by===to&&row.paid_to===from)return sum-repaymentOffset(row,currency);
-    return sum;
-  },0n);
+  let total=0n;
+  for(const row of repaymentRows){
+    for(const part of repaymentParts(row)){
+      const offset=currency==='TWD'?part.twd:part.jpy;
+      if(part.payer===from&&part.payee===to)total+=offset;
+      if(part.payer===to&&part.payee===from)total-=offset;
+    }
+  }
+  return total;
 }
 
 function openRepayment(debt,currency,fx=null){
@@ -1776,8 +1861,7 @@ function openRepayment(debt,currency,fx=null){
   repaymentDraft={id:crypto.randomUUID(),from:debt.from,to:debt.to,currency,
     expectedNet:currentRepaymentNet(debt.from,debt.to,currency),due,fx};
   if(fx){
-    repaymentDraft.expectedTwd=currentRepaymentNet(debt.from,debt.to,'TWD');
-    repaymentDraft.expectedJpy=currentRepaymentNet(debt.from,debt.to,'JPY');
+    repaymentDraft.repayments=repaymentRows.map(row=>row.id).sort();
     repaymentDraft.expenses=expenseRows.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)
       .map(row=>[row.id,row.currency,row.payer,Number(row.amount),row.participants,row.payments,row.shares]);
   }
@@ -1787,10 +1871,10 @@ function openRepayment(debt,currency,fx=null){
   input.inputMode='decimal';
   input.max=decimalMoney(due>limit?limit:due);
   input.value=input.max;
-  input.readOnly=Boolean(fx);
+  input.readOnly=false;
   const summary=debt.from+' 還給 '+debt.to+' · '+repaymentMoney(currency,due);
   document.querySelector('#repayment-description').textContent=fx
-    ? summary+'。一次結清這兩人的台幣與日幣欠款。台銀現金賣出價 ¥1 = NT$'+fx.rate+'（'+tripFxTime.format(fx.published)+' 掛牌）'
+    ? summary+'。可修改實際還款金額，差額會保留為欠款。台銀現金賣出價 ¥1 = NT$'+fx.rate+'（'+tripFxTime.format(fx.published)+' 掛牌）'
     : debt.from+' 還給 '+debt.to+' · 剩餘 '+repaymentMoney(currency,due);
   repaymentError.textContent='';
   repaymentEditor.showModal();
@@ -1802,9 +1886,9 @@ repaymentForm.onsubmit=async event=>{
   event.preventDefault();
   const user=member?.id;
   if(!user||expenseSaving||!repaymentDraft||!repaymentForm.reportValidity())return;
-  const {id,from,to,currency,expectedNet,due,fx,expectedTwd,expectedJpy,expenses}=repaymentDraft;
+  const {id,from,to,currency,expectedNet,due,fx,repayments,expenses}=repaymentDraft;
   const amount=minorMoney(repaymentForm.elements.namedItem('amount').value);
-  if(amount===null||amount<1n||amount>due||(fx&&amount!==due))return;
+  if(amount===null||amount<1n||amount>due)return;
   expenseSaving=true;
   expenseMutation++;
   repaymentSubmit.disabled=true;
@@ -1812,10 +1896,10 @@ repaymentForm.onsubmit=async event=>{
   try{
     const params={p_id:id,p_from:from,p_to:to,p_currency:currency,p_amount:decimalMoney(amount)};
     const {data,error}=fx
-      ? await api.rpc('hokkaido_record_fx_repayment',{
+      ? await api.rpc('hokkaido_record_routed_repayment',{
         ...params,p_rate:fx.rate,p_published:new Date(fx.published).toISOString(),
-        p_twd_offset:decimalMoney(fx.twd),p_jpy_offset:decimalMoney(fx.jpy),
-        p_expected_twd:decimalMoney(expectedTwd),p_expected_jpy:decimalMoney(expectedJpy),p_expenses:expenses
+        p_parts:routedRepaymentParts(fx.routes,currency,amount),
+        p_expenses:expenses,p_repayments:repayments
       })
       : await api.rpc('hokkaido_record_repayment',{...params,p_expected_net:decimalMoney(expectedNet)});
     if(member?.id!==user)return;
