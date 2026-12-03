@@ -73,6 +73,7 @@
 .ledger-debts li .repayment-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
 .repayment-actions .soft{padding:4px 8px}
 #repayment-list{margin:0;padding:0 12px}
+#repayment-list .repayment-remove{color:#963725}
 #repayment-history[hidden]{display:none}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
@@ -1456,10 +1457,42 @@ function renderRepayments(){
   list.replaceChildren();
   for(const entry of [...repaymentRows].sort((a,b)=>b.created_at.localeCompare(a.created_at))){
     const row=el('li','');
-    row.append(el('span',repaymentDate.format(new Date(entry.created_at))+' · '+entry.paid_by+' 還給 '+entry.paid_to),
-      el('strong',repaymentMoney(entry.currency,entry.amount)));
+    const actions=el('div','');
+    actions.className='repayment-actions';
+    actions.append(el('strong',repaymentMoney(entry.currency,entry.amount)));
+    if(repaymentsReady&&typeof entry.archived==='boolean'){
+      const remove=el('button','刪除');
+      remove.type='button';
+      remove.className='soft repayment-remove';
+      remove.setAttribute('aria-label','刪除還款：'+entry.paid_by+' 還給 '+entry.paid_to+' '+repaymentMoney(entry.currency,entry.amount));
+      remove.onclick=()=>removeRepayment(entry,remove);
+      actions.append(remove);
+    }
+    row.append(el('span',repaymentDate.format(new Date(entry.created_at))+' · '+entry.paid_by+' 還給 '+entry.paid_to),actions);
     list.append(row);
   }
+}
+
+async function removeRepayment(entry,button){
+  const user=member?.id;
+  if(!user||!repaymentsReady||expenseSaving)return;
+  if(!confirm('刪除 '+entry.paid_by+' 還給 '+entry.paid_to+' 的 '+repaymentMoney(entry.currency,entry.amount)+'？欠款將重新計算。'))return;
+  expenseSaving=true;
+  expenseMutation++;
+  button.disabled=true;
+  try{
+    const {data,error}=await api.rpc('hokkaido_archive_repayment',{p_id:entry.id});
+    if(member?.id!==user)return;
+    if(error||data!==true){
+      expenseStatus.textContent='未能刪除還款，請重新整理後再試。';
+      return;
+    }
+    repaymentRows=repaymentRows.filter(row=>row.id!==entry.id);
+    renderExpenses();
+    expenseStatus.textContent='已刪除還款，欠款已更新。';
+  }catch{
+    if(member?.id===user)expenseStatus.textContent='連線中斷，請重新整理確認還款狀態。';
+  }finally{expenseSaving=false;button.disabled=false;}
 }
 
 function currentRepaymentNet(from,to,currency){
@@ -1508,7 +1541,7 @@ repaymentForm.onsubmit=async event=>{
       return;
     }
     repaymentRows=repaymentRows.filter(row=>row.id!==saved.id);
-    repaymentRows.push(saved);
+    if(saved.archived!==true)repaymentRows.push(saved);
     repaymentEditor.close();
     renderExpenses();
     expenseStatus.textContent='已記錄還款。';
@@ -1558,7 +1591,7 @@ async function loadExpenses(){
     }
     expenseRows=expenses.rows.filter(row=>row.archived!==true);
     repaymentsReady=!repayments.error;
-    if(repaymentsReady)repaymentRows=repayments.rows;
+    if(repaymentsReady)repaymentRows=repayments.rows.filter(row=>row.archived!==true);
     expenseStatus.textContent=repaymentsReady?'':'無法同步還款，暫時顯示上次讀到的還款紀錄。';
     expenseGrid.hidden=false;
     renderExpenses();
