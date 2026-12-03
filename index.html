@@ -118,19 +118,17 @@
     </section>
     <section class="ledger-section" aria-labelledby="expense-debt-heading">
       <h3 id="expense-debt-heading">誰欠誰</h3><p id="expense-pending" class="ledger-pending" hidden></p>
-      <section class="trip-settlement" aria-labelledby="trip-settlement-heading">
+      <h4>原幣欠款明細</h4>
+      <ul id="expense-debts" class="ledger-debts"></ul>
+      <details class="expense-person-group trip-settlement">
+        <summary>全用台幣還</summary>
         <div class="trip-settlement-header">
-          <h4 id="trip-settlement-heading">全用台幣還</h4>
           <button type="button" class="soft" id="trip-fx-refresh">更新匯率</button>
         </div>
         <ul id="trip-settlement-twd" class="ledger-debts"></ul>
         <p id="trip-fx-rate"></p>
         <p id="trip-fx-status" role="status"></p>
         <p><a href="https://rate.bot.com.tw/xrt?Lang=zh-TW" target="_blank" rel="noopener noreferrer">臺灣銀行牌告匯率</a> · <a href="https://app.haotool.org/ratewise/" target="_blank" rel="noopener noreferrer">資料整理：匯率好工具 RateWise</a></p>
-      </section>
-      <details class="expense-person-group">
-        <summary>原幣欠款明細</summary>
-        <ul id="expense-debts" class="ledger-debts"></ul>
       </details>
       <details id="repayment-history" class="expense-person-group" hidden>
         <summary>還款紀錄</summary><ul id="repayment-list" class="ledger-debts"></ul>
@@ -1691,26 +1689,27 @@ function renderExpenses(){
   pending.textContent=pendingCount?'有 '+pendingCount+' 筆支出尚未分攤完，暫不列入欠款。':'';
   const debtList=document.querySelector('#expense-debts');
   debtList.replaceChildren();
-  for(const debt of debts){
-    for(const currency of ['JPY','TWD']){
-      if(!debt[currency])continue;
+  const pairs=settlementByPair(debts);
+  for(const currency of ['JPY','TWD']){
+    const sameCurrency=pairs.map(pair=>({...pair,[currency==='JPY'?'TWD':'JPY']:0n}));
+    for(const {from,to,amount,routes} of planTripTransfers(sameCurrency,10000n,currency)){
       const row=el('li','');
       const actions=el('div','');
       actions.className='repayment-actions';
-      actions.append(el('strong',repaymentMoney(currency,debt[currency])));
+      actions.append(el('strong',repaymentMoney(currency,amount)));
       if(member&&repaymentsReady){
         const button=el('button','記錄還款');
         button.type='button';
         button.className='soft';
-        button.setAttribute('aria-label',debt.from+'還給'+debt.to+'的還款');
-        button.onclick=()=>openRepayment(debt,currency);
+        button.setAttribute('aria-label',from+'還給'+to+'的還款');
+        button.onclick=()=>openRepayment({from,to,[currency]:amount},currency,{rate:null,published:null,routes});
         actions.append(button);
       }
-      row.append(el('span',debt.from+' 還給 '+debt.to),actions);
+      row.append(el('span',from+' 還給 '+to),actions);
       debtList.append(row);
     }
   }
-  if(!debts.length)debtList.append(el('li','目前沒有待還款項。'));
+  if(!debtList.childElementCount)debtList.append(el('li','目前沒有待還款項。'));
   tripSettlementDebts=debts;
   renderTripSettlements();
   renderRepayments();
@@ -1877,7 +1876,8 @@ function openRepayment(debt,currency,fx=null){
   input.readOnly=false;
   const summary=debt.from+' 還給 '+debt.to+' · '+repaymentMoney(currency,due);
   document.querySelector('#repayment-description').textContent=fx
-    ? summary+'。可修改實際還款金額，差額會保留為欠款。台銀現金賣出價 ¥1 = NT$'+fx.rate+'（'+tripFxTime.format(fx.published)+' 掛牌）'
+    ? summary+'。可修改實際還款金額，差額會保留為欠款。'+
+      (fx.rate?'台銀現金賣出價 ¥1 = NT$'+fx.rate+'（'+tripFxTime.format(fx.published)+' 掛牌）':'')
     : debt.from+' 還給 '+debt.to+' · 剩餘 '+repaymentMoney(currency,due);
   repaymentError.textContent='';
   repaymentEditor.showModal();
@@ -1900,7 +1900,7 @@ repaymentForm.onsubmit=async event=>{
     const params={p_id:id,p_from:from,p_to:to,p_currency:currency,p_amount:decimalMoney(amount)};
     const {data,error}=fx
       ? await api.rpc('hokkaido_record_routed_repayment',{
-        ...params,p_rate:fx.rate,p_published:new Date(fx.published).toISOString(),
+        ...params,p_rate:fx.rate,p_published:fx.published===null?null:new Date(fx.published).toISOString(),
         p_parts:routedRepaymentParts(fx.routes,currency,amount),
         p_expenses:expenses,p_repayments:repayments
       })
