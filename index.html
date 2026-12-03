@@ -86,6 +86,7 @@
 .clothing-photo{grid-column:1;justify-self:start;padding:0;background:transparent;border:0;border-radius:9px}.clothing-photo img,#clothing-photo-preview{display:block;width:94px;height:94px;object-fit:contain;border-radius:9px;background:var(--paper)}#clothing-photo-preview[hidden],#clothing-color-choice-label[hidden]{display:none}.clothing-link{grid-column:1;justify-self:start}
 .clothing-shopper-options{display:flex;flex-wrap:wrap;gap:8px 16px}.clothing-shopper-options label{display:flex;align-items:center;gap:6px;margin:0}.clothing-shopper-options input[type=checkbox]{width:auto;flex:none}
 #clothing-filters{display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 0}#clothing-filters[hidden]{display:none}#clothing-filters label{display:flex;align-items:center;gap:6px}#clothing-filters select{font:inherit;background:white;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.clothing-official-preview{width:94px;height:94px;object-fit:contain;border-radius:9px;background:var(--paper)}.clothing-official-preview[hidden]{display:none}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
 <main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button><button type="button" id="show-hotel" aria-controls="hotel-view" aria-pressed="false">住宿資訊</button><button type="button" id="show-wishes" aria-controls="wish-view" aria-pressed="false">想吃・想買</button><button type="button" id="show-clothing" aria-controls="clothing-view" aria-pressed="false">GU・UNIQLO</button><button type="button" id="show-expenses" aria-controls="expense-view" aria-pressed="false">記帳</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
@@ -163,9 +164,11 @@
 <form id="clothing-form">
   <h2 id="clothing-form-title">新增必買品</h2>
   <label>品牌<select name="brand"><option value="GU">GU</option><option value="UNIQLO">UNIQLO</option></select></label>
-  <label>品名<input name="name" maxlength="120" required></label>
+  <label>中文品名<input name="name" maxlength="120"></label>
+  <label>日文品名<input name="name_ja" maxlength="120"></label>
   <label>貨號<input name="product_code" maxlength="60" required autocapitalize="off" spellcheck="false"></label>
-  <label>台幣價格（NT$）<input name="price_twd" type="number" min="0" max="999999999" step="0.01" inputmode="decimal" required></label>
+  <label>台幣價格（NT$）<input name="price_twd" type="number" min="0" max="999999999" step="0.01" inputmode="decimal"></label>
+  <label>日幣價格（¥）<input name="price_jpy" type="number" min="0" max="999999999" step="0.01" inputmode="decimal"></label>
   <label>顏色（選填）<input name="color" list="clothing-color-options" maxlength="60" placeholder="例如 09 BLACK"></label>
   <datalist id="clothing-color-options"><option value="黑色"></option><option value="白色"></option><option value="灰色"></option><option value="米色"></option><option value="棕色"></option><option value="藍色"></option><option value="深藍"></option><option value="紅色"></option><option value="粉色"></option><option value="綠色"></option><option value="紫色"></option><option value="黃色"></option></datalist>
   <label>尺寸（選填）<input name="size" maxlength="60" placeholder="例如 M、L 或 25 cm"></label>
@@ -174,6 +177,10 @@
   </fieldset>
   <label>商品網址（選填）<input name="product_url" type="url" maxlength="1000" placeholder="https://"></label>
   <label>日本商品網址（選填）<input name="japan_product_url" type="url" maxlength="1000" placeholder="https://"></label>
+  <button class="soft" type="button" id="clothing-product-lookup">讀取商品資料</button>
+  <p id="clothing-product-status" role="status"></p>
+  <label>官網縮圖網址（選填）<input name="official_thumbnail" type="url" maxlength="1000"></label>
+  <img id="clothing-official-preview" class="clothing-official-preview" alt="官網縮圖預覽" hidden>
   <button class="soft" type="button" id="clothing-color-lookup">讀取顏色</button>
   <p id="clothing-color-status" role="status"></p>
   <label id="clothing-color-choice-label" hidden>商品頁顏色<select id="clothing-color-choice"></select></label>
@@ -1083,7 +1090,77 @@ const colorLookupButton=document.querySelector('#clothing-color-lookup');
 const colorLookupStatus=document.querySelector('#clothing-color-status');
 const colorChoice=document.querySelector('#clothing-color-choice');
 const colorChoiceLabel=document.querySelector('#clothing-color-choice-label');
-let colorLookupRequest=0;
+let colorLookupRequest=0,productLookupRequest=0;
+const productLookupButton=document.querySelector('#clothing-product-lookup');
+const productLookupStatus=document.querySelector('#clothing-product-status');
+const officialPreview=document.querySelector('#clothing-official-preview');
+
+function officialClothingThumbnail(value){
+  const source=clothingProductUrl(value);
+  if(!source)return '';
+  const url=new URL(source);
+  return url.protocol==='https:'&&url.host==='image.uniqlo.com'?source:'';
+}
+
+function showOfficialClothingPreview(){
+  const url=officialClothingThumbnail(clothingForm.elements.namedItem('official_thumbnail').value.trim());
+  if(url)officialPreview.src=url;
+  else officialPreview.removeAttribute('src');
+  officialPreview.hidden=!url;
+}
+clothingForm.elements.namedItem('official_thumbnail').addEventListener('input',showOfficialClothingPreview);
+
+function resetProductLookup(){
+  ++productLookupRequest;
+  productLookupStatus.textContent='';
+  productLookupButton.disabled=false;
+}
+
+productLookupButton.onclick=async()=>{
+  if(!wishMember||clothingBusy)return;
+  resetProductLookup();
+  const request=productLookupRequest;
+  const read=field=>clothingForm.elements.namedItem(field).value.trim();
+  const tw=read('product_url'),jp=read('japan_product_url'),brand=read('brand');
+  if(!tw&&!jp){productLookupStatus.textContent='請先填台灣或日本的官網商品網址。';return;}
+  productLookupButton.disabled=true;
+  productLookupStatus.textContent='正在讀取官網商品資料…';
+  try{
+    const {data,error}=await api.functions.invoke('trip-clothing-product',{body:{tw,jp,brand}});
+    if(request!==productLookupRequest||!clothingEditor.open)return;
+    if(error)throw Error('lookup');
+    let {taiwan,japan}=data??{};
+    const existing=read('product_code');
+    if((existing&&[taiwan,japan].some(product=>product?.code&&product.code!==existing))||
+      (taiwan?.code&&japan?.code&&taiwan.code!==japan.code)){
+      productLookupStatus.textContent='商品編號不一致，請先確認兩個網址是否為同一款。';
+      return;
+    }
+    if(taiwan&&japan){
+      if(!taiwan.code)taiwan=null;
+      if(!japan.code)japan=null;
+    }
+    const fields={
+      name:taiwan?.name,name_ja:japan?.name,product_code:taiwan?.code||japan?.code,
+      price_twd:taiwan?.price,price_jpy:japan?.price,official_thumbnail:taiwan?.thumbnail||japan?.thumbnail
+    };
+    let filled=0;
+    for(const [field,value] of Object.entries(fields)){
+      if(value===undefined||value===null||value===''||read(field))continue;
+      const input=clothingForm.elements.namedItem(field);
+      input.value=String(value);
+      if(input.value)filled++;
+    }
+    showOfficialClothingPreview();
+    const unavailable=[tw&&!taiwan?'台灣商品頁':'',jp&&!japan?'日本商品頁':''].filter(Boolean);
+    productLookupStatus.textContent=(filled?'已帶入 '+filled+' 個欄位，可以修改後儲存。':'沒有可新增的欄位。')+
+      (unavailable.length?' '+unavailable.join('、')+'的資料無法確認，可手動填寫。':'');
+  }catch{
+    if(request===productLookupRequest&&clothingEditor.open)productLookupStatus.textContent='暫時讀不到官網資料，可手動填寫。';
+  }finally{
+    if(request===productLookupRequest)productLookupButton.disabled=false;
+  }
+};
 
 function resetColorLookup(){
   ++colorLookupRequest;
@@ -1095,6 +1172,7 @@ function resetColorLookup(){
 
 for(const field of ['product_url','japan_product_url','product_code','brand']){
   clothingForm.elements.namedItem(field).addEventListener('input',resetColorLookup);
+  clothingForm.elements.namedItem(field).addEventListener('input',resetProductLookup);
 }
 
 colorChoice.onchange=()=>{
@@ -1236,11 +1314,14 @@ function renderClothing(){
     for(const row of rows){
       const item=el('article','');
       item.className='expense-card';
-      item.append(el('h3',row.name),el('p',['貨號 '+row.product_code,
+      const displayName=row.name||row.name_ja;
+      const prices=[row.price_twd==null?'':repaymentMoney('TWD',minorMoney(row.price_twd)??0n),
+        row.price_jpy==null?'':repaymentMoney('JPY',minorMoney(row.price_jpy)??0n)].filter(Boolean);
+      item.append(el('h3',displayName),el('p',[row.name&&row.name_ja?row.name_ja:'','貨號 '+row.product_code,
         row.color?'顏色 '+row.color:'',row.size?'尺寸 '+row.size:'',
         row.shoppers?.length?'想買：'+row.shoppers.join('、'):'',row.bought?'已買':'待買'
       ].filter(Boolean).join(' · ')),
-        el('strong',repaymentMoney('TWD',minorMoney(row.price_twd)??0n)));
+        el('strong',prices.join(' · ')));
       const actions=el('div','');
       actions.className='expense-actions';
       if(canEditWishes){
@@ -1255,24 +1336,25 @@ function renderClothing(){
         const remove=el('button','刪除');
         remove.className='soft expense-remove';
         remove.onclick=()=>{
-          if(confirm('刪除「'+row.name+'」？'))void mutateClothing(()=>api.from('hokkaido_clothing_wishes').delete().eq('id',row.id).select('id').single(),row.id);
+          if(confirm('刪除「'+displayName+'」？'))void mutateClothing(()=>api.from('hokkaido_clothing_wishes').delete().eq('id',row.id).select('id').single(),row.id);
         };
         actions.append(remove);
       }
       if(actions.childElementCount)item.append(actions);
-      if(photoPattern.test(row.photo??'')){
+      const image=photoPattern.test(row.photo??'')?row.photo:officialClothingThumbnail(row.official_thumbnail);
+      if(image){
         const thumbnail=el('button','');
         thumbnail.type='button';
         thumbnail.className='clothing-photo';
-        thumbnail.setAttribute('aria-label','放大 '+row.name+' 的照片');
+        thumbnail.setAttribute('aria-label','放大 '+displayName+' 的照片');
         const img=el('img','');
-        img.src=row.photo;
-        img.alt=row.name;
+        img.src=image;
+        img.alt=displayName;
         img.loading='lazy';
         thumbnail.onclick=()=>{
           const full=document.querySelector('#wish-photo-large');
-          full.src=row.photo;
-          full.alt=row.name;
+          full.src=image;
+          full.alt=displayName;
           document.querySelector('#wish-photo-dialog').showModal();
         };
         thumbnail.append(img);
@@ -1324,6 +1406,7 @@ function openClothing(row=null){
   clothingEditId=row?.id??null;
   clothingForm.reset();
   resetColorLookup();
+  resetProductLookup();
   ++clothingPhotoRequest;
   clothingPhotoChanged=false;
   clothingPhotoLoading=false;
@@ -1332,9 +1415,10 @@ function openClothing(row=null){
   clothingError.textContent='';
   document.querySelector('#clothing-form-title').textContent=row?'編輯必買品':'新增必買品';
   if(row){
-    for(const field of ['brand','name','product_code','price_twd','color','size','product_url','japan_product_url'])clothingForm.elements.namedItem(field).value=row[field]??'';
+    for(const field of ['brand','name','name_ja','product_code','price_twd','price_jpy','color','size','product_url','japan_product_url','official_thumbnail'])clothingForm.elements.namedItem(field).value=row[field]??'';
     for(const checkbox of clothingForm.querySelectorAll('input[name=shoppers]'))checkbox.checked=row.shoppers?.includes(checkbox.value)??false;
   }
+  showOfficialClothingPreview();
   clothingEditor.showModal();
 }
 
@@ -1370,6 +1454,15 @@ clothingForm.onsubmit=event=>{
   if(clothingPhotoLoading||(clothingEditId&&!canEditWishes))return;
   const values=Object.fromEntries(new FormData(clothingForm));
   values.name=values.name.trim();
+  values.name_ja=values.name_ja.trim();
+  values.price_twd=values.price_twd===''?null:values.price_twd;
+  values.price_jpy=values.price_jpy===''?null:values.price_jpy;
+  const thumbnail=values.official_thumbnail.trim();
+  values.official_thumbnail=officialClothingThumbnail(thumbnail);
+  if(thumbnail&&!values.official_thumbnail){
+    clothingError.textContent='請填 GU 或 UNIQLO 官網縮圖網址，或直接上傳照片。';
+    return;
+  }
   values.product_code=values.product_code.trim();
   values.size=values.size.trim();
   values.color=values.color.trim();
@@ -1384,7 +1477,7 @@ clothingForm.onsubmit=event=>{
     }
   }
   if(clothingPhotoChanged)values.photo=clothingPhoto;
-  if(!values.name||!values.product_code){clothingError.textContent='請填品名和貨號。';return;}
+  if((!values.name&&!values.name_ja)||!values.product_code){clothingError.textContent='請填中文或日文品名以及貨號。';return;}
   void mutateClothing(()=>{
     const table=api.from('hokkaido_clothing_wishes');
     return (clothingEditId?table.update(values).eq('id',clothingEditId):table.insert(values)).select().single();
