@@ -1013,11 +1013,11 @@ async function readTripFx(base){
   const snapshot=await fetchTripFxJson(base,provider.snapshot);
   const quote=snapshot.quotes.find(item=>item.fromCurrency==='JPY'&&item.toCurrency==='TWD'&&
     item.status==='available'&&item.sourceQuote?.deliveryMethod==='cash')?.sourceQuote;
-  const buy=Number(quote?.providerBuyPrice),sell=Number(quote?.providerSellPrice);
+  const sell=Number(quote?.providerSellPrice);
   const published=Date.parse(quote?.sourcePublishedAt);
   const checked=Date.parse(provider.lastSuccessfulCheckAt);
-  if(!(buy>0&&sell>=buy&&Number.isFinite(sell)&&Number.isFinite(published)))throw Error('Invalid cash quote');
-  return {buy,sell,published,checked:Number.isFinite(checked)?checked:published,available:provider.checkStatus==='ok'};
+  if(!(sell>0&&sell<1&&Number.isFinite(published)))throw Error('Invalid cash quote');
+  return {sell,published,checked:Number.isFinite(checked)?checked:published,available:provider.checkStatus==='ok'};
 }
 
 
@@ -1056,7 +1056,19 @@ function renderTripSettlements(){
       if(amount===0n)continue;
       const [from,to]=net<0n?[pair.second,pair.first]:[pair.first,pair.second];
       const row=el('li','');
-      row.append(el('span',from+' 還給 '+to),el('strong',repaymentMoney(currency,amount)));
+      const actions=el('div','');
+      actions.className='repayment-actions';
+      actions.append(el('strong',repaymentMoney(currency,amount)));
+      if(member&&repaymentsReady&&amount<=99999999900n){
+        const button=el('button','記錄還款');
+        button.type='button';
+        button.className='soft';
+        const sign=net<0n?-1n:1n;
+        const fx={rate:cashRate.toFixed(4),published:tripFxQuote.published,twd:sign*pair.TWD,jpy:sign*pair.JPY};
+        button.onclick=()=>openRepayment({from,to,[currency]:amount},currency,fx);
+        actions.append(button);
+      }
+      row.append(el('span',from+' 還給 '+to),actions);
       list.append(row);
     }
     if(!list.childElementCount)list.append(el('li','目前無須還款。'));
@@ -1502,7 +1514,10 @@ function expenseDebts(rows,repayments=[]){
     }
   }
   for(const repayment of repayments){
-    add(repayment.paid_by,repayment.paid_to,repayment.currency,-(minorMoney(repayment.amount)??0n));
+    for(const currency of ['TWD','JPY']){
+      const offset=repaymentOffset(repayment,currency);
+      if(offset)add(repayment.paid_by,repayment.paid_to,currency,-offset);
+    }
   }
   const debts=[];
   for(const pair of pairs.values()){
@@ -1713,7 +1728,8 @@ function renderRepayments(){
       remove.onclick=()=>removeRepayment(entry,remove);
       actions.append(remove);
     }
-    row.append(el('span',repaymentDate.format(new Date(entry.created_at))+' · '+entry.paid_by+' 還給 '+entry.paid_to),actions);
+    const fxNote=entry.fx_rate==null?'':' · 跨幣別結清（¥1 = NT$'+Number(entry.fx_rate).toFixed(4)+'）';
+    row.append(el('span',repaymentDate.format(new Date(entry.created_at))+' · '+entry.paid_by+' 還給 '+entry.paid_to+fxNote),actions);
     list.append(row);
   }
 }
@@ -1740,27 +1756,42 @@ async function removeRepayment(entry,button){
   }finally{expenseSaving=false;button.disabled=false;}
 }
 
+function repaymentOffset(row,currency){
+  if(row.fx_rate==null)return row.currency===currency?(minorMoney(row.amount)??0n):0n;
+  const value=String(currency==='TWD'?row.fx_twd_offset:row.fx_jpy_offset);
+  return value.startsWith('-')?-(minorMoney(value.slice(1))??0n):(minorMoney(value)??0n);
+}
+
 function currentRepaymentNet(from,to,currency){
   return repaymentRows.reduce((sum,row)=>{
-    if(row.currency!==currency)return sum;
-    if(row.paid_by===from&&row.paid_to===to)return sum+(minorMoney(row.amount)??0n);
-    if(row.paid_by===to&&row.paid_to===from)return sum-(minorMoney(row.amount)??0n);
+    if(row.paid_by===from&&row.paid_to===to)return sum+repaymentOffset(row,currency);
+    if(row.paid_by===to&&row.paid_to===from)return sum-repaymentOffset(row,currency);
     return sum;
   },0n);
 }
 
-function openRepayment(debt,currency){
+function openRepayment(debt,currency,fx=null){
   if(!member||!repaymentsReady||expenseSaving)return;
   const due=debt[currency];
   repaymentDraft={id:crypto.randomUUID(),from:debt.from,to:debt.to,currency,
-    expectedNet:currentRepaymentNet(debt.from,debt.to,currency),due};
+    expectedNet:currentRepaymentNet(debt.from,debt.to,currency),due,fx};
+  if(fx){
+    repaymentDraft.expectedTwd=currentRepaymentNet(debt.from,debt.to,'TWD');
+    repaymentDraft.expectedJpy=currentRepaymentNet(debt.from,debt.to,'JPY');
+    repaymentDraft.expenses=expenseRows.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)
+      .map(row=>[row.id,row.currency,row.payer,Number(row.amount),row.participants,row.payments,row.shares]);
+  }
   const input=repaymentForm.elements.namedItem('amount');
   const limit=minorMoney(999999999);
   input.min=input.step='0.01';
   input.inputMode='decimal';
   input.max=decimalMoney(due>limit?limit:due);
   input.value=input.max;
-  document.querySelector('#repayment-description').textContent=debt.from+' 還給 '+debt.to+' · 剩餘 '+repaymentMoney(currency,due);
+  input.readOnly=Boolean(fx);
+  const summary=debt.from+' 還給 '+debt.to+' · '+repaymentMoney(currency,due);
+  document.querySelector('#repayment-description').textContent=fx
+    ? summary+'。一次結清這兩人的台幣與日幣欠款。台銀現金賣出價 ¥1 = NT$'+fx.rate+'（'+tripFxTime.format(fx.published)+' 掛牌）'
+    : debt.from+' 還給 '+debt.to+' · 剩餘 '+repaymentMoney(currency,due);
   repaymentError.textContent='';
   repaymentEditor.showModal();
 }
@@ -1771,21 +1802,26 @@ repaymentForm.onsubmit=async event=>{
   event.preventDefault();
   const user=member?.id;
   if(!user||expenseSaving||!repaymentDraft||!repaymentForm.reportValidity())return;
-  const {id,from,to,currency,expectedNet,due}=repaymentDraft;
+  const {id,from,to,currency,expectedNet,due,fx,expectedTwd,expectedJpy,expenses}=repaymentDraft;
   const amount=minorMoney(repaymentForm.elements.namedItem('amount').value);
-  if(amount===null||amount<1n||amount>due)return;
+  if(amount===null||amount<1n||amount>due||(fx&&amount!==due))return;
   expenseSaving=true;
   expenseMutation++;
   repaymentSubmit.disabled=true;
   repaymentError.textContent='';
   try{
-    const {data,error}=await api.rpc('hokkaido_record_repayment',{
-      p_id:id,p_from:from,p_to:to,p_currency:currency,p_amount:decimalMoney(amount),p_expected_net:decimalMoney(expectedNet)
-    });
+    const params={p_id:id,p_from:from,p_to:to,p_currency:currency,p_amount:decimalMoney(amount)};
+    const {data,error}=fx
+      ? await api.rpc('hokkaido_record_fx_repayment',{
+        ...params,p_rate:fx.rate,p_published:new Date(fx.published).toISOString(),
+        p_twd_offset:decimalMoney(fx.twd),p_jpy_offset:decimalMoney(fx.jpy),
+        p_expected_twd:decimalMoney(expectedTwd),p_expected_jpy:decimalMoney(expectedJpy),p_expenses:expenses
+      })
+      : await api.rpc('hokkaido_record_repayment',{...params,p_expected_net:decimalMoney(expectedNet)});
     if(member?.id!==user)return;
     const saved=Array.isArray(data)?data[0]:data;
     if(error||!saved?.id){
-      repaymentError.textContent=error?.code==='40001'?'還款紀錄已更新，請關閉這個視窗，重新開啟後再記錄。':'還款未能確認，請再按一次儲存。';
+      repaymentError.textContent=error?.code==='40001'?'支出或還款已更新，請關閉視窗，在記帳頁重新確認後再記錄。':'還款未能確認，請再按一次儲存。';
       return;
     }
     repaymentRows=repaymentRows.filter(row=>row.id!==saved.id);
