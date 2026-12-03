@@ -645,23 +645,28 @@ const login=document.querySelector('#login');
 const authForm=document.querySelector('#auth-form');
 const authStatus=document.querySelector('#auth-status');
 const historyDialog=document.querySelector('#history');
-let version=null, member=null, wishMember=null, busy=false;
+let version=null, member=null, wishMember=null, contributor=null, canEditWishes=false, busy=false;
 
 async function setTripAccess(user){
   const access=await api.rpc('hokkaido_is_member');
   member=access.data===true?user:null;
-  if(member){
-    wishMember=user;
-    return true;
+  contributor=null;
+  canEditWishes=Boolean(member);
+  if(!member){
+    const [collection,addition]=await Promise.all([
+      api.rpc('hokkaido_can_edit_wishlist'),
+      api.rpc('hokkaido_is_contributor')
+    ]);
+    canEditWishes=collection.data===true;
+    contributor=addition.data===true?user:null;
   }
-  const collection=await api.rpc('hokkaido_can_edit_wishlist');
-  wishMember=collection.data===true?user:null;
+  wishMember=canEditWishes||contributor?user:null;
   return Boolean(wishMember);
 }
 
 function showSynced(){
   syncStatus.textContent='已同步';
-  document.querySelector('#sync-version').textContent='版本 '+version+(wishMember?' · '+wishMember.email:'')+(wishMember&&!member?'（只可編輯收藏）':'');
+  document.querySelector('#sync-version').textContent='版本 '+version+(wishMember?' · '+wishMember.email:'')+(contributor?'（可新增收藏和支出）':wishMember&&!member?'（只可編輯收藏）':'');
 }
 function showAccess(){
   document.body.classList.toggle('can-edit',Boolean(member&&version!==null));
@@ -830,7 +835,7 @@ async function init(){
   if(!api){syncStatus.textContent='共用資料庫尚未連線，目前顯示預設行程。';return;}
   api.auth.onAuthStateChange((event)=>{
     if(event==='SIGNED_OUT'){
-      member=null;wishMember=null;showAccess();void loadExpenses();if(editor.open)editor.close();if(copyDialog.open)copyDialog.close();if(wishEditor.open)wishEditor.close();document.querySelector('#wish-photo-dialog').close();if(scheduleDialog.open)scheduleDialog.close();void refresh();void loadWishes();
+      member=null;wishMember=null;contributor=null;canEditWishes=false;showAccess();void loadExpenses();if(editor.open)editor.close();if(copyDialog.open)copyDialog.close();if(wishEditor.open)wishEditor.close();document.querySelector('#wish-photo-dialog').close();if(scheduleDialog.open)scheduleDialog.close();void refresh();void loadWishes();
     }
   });
   const {data}=await api.auth.getSession();
@@ -1081,8 +1086,10 @@ function renderWishes(){
         renderWishes();
       }finally{remove.disabled=false;}
     };
-    actions.append(edit,done);
-    if(typeof wish.archived==='boolean')actions.append(remove);
+    if(canEditWishes){
+      actions.append(edit,done);
+      if(typeof wish.archived==='boolean')actions.append(remove);
+    }
     if(member&&wish.planned_day===null){
       const schedule=el('button','加入行程');
       schedule.onclick=()=>{
@@ -1101,7 +1108,7 @@ function renderWishes(){
 }
 
 function openWishEditor(wish){
-  if(wishSaving)return;
+  if(!wishMember||wishSaving||(wish&&!canEditWishes))return;
   wishEditId=wish?.id??null;
   photoChanged=false;
   photoRequest++;
@@ -1123,7 +1130,7 @@ document.querySelector('#wish-cancel').onclick=()=>wishEditor.close();
 document.querySelector('#wish-schedule-cancel').onclick=()=>scheduleDialog.close();
 wishForm.onsubmit=async event=>{
   event.preventDefault();
-  if(!wishMember||wishSubmit.disabled)return;
+  if(!wishMember||wishSubmit.disabled||(wishEditId&&!canEditWishes))return;
   const values=Object.fromEntries(new FormData(wishForm));
   for(const key of Object.keys(values))values[key]=values[key].trim();
   if(!values.name){
@@ -1386,7 +1393,7 @@ function renderExpenses(){
       const actions=el('div','');
       actions.className='repayment-actions';
       actions.append(el('strong',repaymentMoney(currency,debt[currency])));
-      if(repaymentsReady){
+      if(member&&repaymentsReady){
         const button=el('button','記錄還款');
         button.type='button';
         button.className='soft';
@@ -1456,13 +1463,14 @@ function renderExpenseDetails(list,rows){
       remove.onclick=()=>removeExpense(expense,remove);
       const actions=el('div','');
       actions.className='expense-actions';
-      actions.append(edit,remove);
+      if(member)actions.append(edit,remove);
       const paid=expenseSum(payments);
       const remaining=paid-expenseSum(shares);
-      card.append(el('h3',expense.item),el('p',expense.expense_date),el('strong',money(paid)),actions,mine,
+      card.append(el('h3',expense.item),el('p',expense.expense_date),el('strong',money(paid)),mine,
         el('p','全部實付 · '+describe(payments)),
         el('p',shares.length?'全部分攤 · '+describe(shares):'未填分攤金額'));
       if(remaining>0n&&(expense.payments!=null||shares.length))card.append(el('p','待分攤 '+money(remaining)));
+      if(member)card.append(actions);
       group.append(card);
     }
     list.append(group);
@@ -1483,7 +1491,7 @@ function renderRepayments(){
     const actions=el('div','');
     actions.className='repayment-actions';
     actions.append(el('strong',repaymentMoney(entry.currency,minorMoney(entry.amount)??0n)));
-    if(repaymentsReady&&typeof entry.archived==='boolean'){
+    if(member&&repaymentsReady&&typeof entry.archived==='boolean'){
       const remove=el('button','刪除');
       remove.type='button';
       remove.className='soft repayment-remove';
@@ -1592,7 +1600,7 @@ async function readLedgerRows(table){
 }
 
 async function loadExpenses(){
-  const user=member?.id;
+  const user=(member??contributor)?.id;
   expenseAdd.hidden=!user;
   if(!user){
     expenseGrid.hidden=true;
@@ -1600,7 +1608,7 @@ async function loadExpenses(){
     repaymentRows=[];
     repaymentsReady=false;
     renderExpenses();
-    expenseStatus.textContent='請用有行程編輯權限的旅伴帳號登入。';
+    expenseStatus.textContent='請用有記帳權限的旅伴帳號登入。';
     if(expenseEditor.open)expenseEditor.close();
     if(repaymentEditor.open)repaymentEditor.close();
     return;
@@ -1610,7 +1618,7 @@ async function loadExpenses(){
   const mutation=expenseMutation;
   try{
     const [expenses,repayments]=await Promise.all([readLedgerRows('hokkaido_expenses'),readLedgerRows('hokkaido_repayments')]);
-    if(member?.id!==user||expenseSaving||expenseEditor.open||repaymentEditor.open||expenseMutation!==mutation)return;
+    if((member??contributor)?.id!==user||expenseSaving||expenseEditor.open||repaymentEditor.open||expenseMutation!==mutation)return;
     if(expenses.error){
       expenseStatus.textContent='無法讀取記帳，請稍後重試。';
       return;
@@ -1722,7 +1730,7 @@ function updateExpenseBalance(){
 }
 
 function openExpense(expense){
-  if(!member||expenseSaving)return;
+  if((!member&&!contributor)||expenseSaving||(expense&&!member))return;
   expenseEditing=expense?.id??null;
   expenseForm.reset();
   expenseError.textContent='';
@@ -1752,8 +1760,8 @@ expenseAdd.onclick=()=>openExpense(null);
 document.querySelector('#expense-cancel').onclick=()=>expenseEditor.close();
 expenseForm.onsubmit=async event=>{
   event.preventDefault();
-  const user=member?.id;
-  if(!user||expenseSaving||expenseSubmit.disabled||!expenseForm.reportValidity())return;
+  const user=(member??contributor)?.id;
+  if(!user||(expenseEditing&&!member)||expenseSaving||expenseSubmit.disabled||!expenseForm.reportValidity())return;
   const values=Object.fromEntries(new FormData(expenseForm));
   values.item=values.item.trim();
   updateExpenseBalance();
@@ -1787,7 +1795,7 @@ expenseForm.onsubmit=async event=>{
     const table=api.from('hokkaido_expenses');
     const query=expenseEditing?table.update(values).eq('id',expenseEditing):table.insert(values);
     const {data,error}=await query.select().single();
-    if(member?.id!==user)return;
+    if((member??contributor)?.id!==user)return;
     if(error){expenseError.textContent='儲存失敗，請確認已執行記帳 SQL 後再試。';return;}
     expenseEditor.close();
     if(!expenseGrid.hidden){
