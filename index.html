@@ -83,7 +83,7 @@
 .trip-settlement-header button{font-size:13px;padding:4px 9px}
 .trip-settlement p{margin:4px 0;font-size:12px;color:var(--muted)}
 .trip-priority{display:inline-block;padding:1px 8px;border-radius:999px;background:#e7f3ff;color:#245784;font-size:13px}.trip-priority.optional{background:#edf2f7;color:#40566e}.trip-feature-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 0;border-bottom:1px solid var(--line)}.trip-feature-row>span:first-child{flex:1;min-width:120px}.trip-feature-row select{max-width:100%;font:inherit}.trip-delay-warning{color:#963725}.trip-feature-list{padding:0 12px}.trip-feature-row label{margin:0}
-.clothing-photo{grid-column:1;justify-self:start;padding:0;background:transparent;border:0;border-radius:9px}.clothing-photo img,#clothing-photo-preview{display:block;width:94px;height:94px;object-fit:contain;border-radius:9px;background:var(--paper)}#clothing-photo-preview[hidden]{display:none}.clothing-link{grid-column:1;justify-self:start}
+.clothing-photo{grid-column:1;justify-self:start;padding:0;background:transparent;border:0;border-radius:9px}.clothing-photo img,#clothing-photo-preview{display:block;width:94px;height:94px;object-fit:contain;border-radius:9px;background:var(--paper)}#clothing-photo-preview[hidden],#clothing-color-choice-label[hidden]{display:none}.clothing-link{grid-column:1;justify-self:start}
 .clothing-shopper-options{display:flex;flex-wrap:wrap;gap:8px 16px}.clothing-shopper-options label{display:flex;align-items:center;gap:6px;margin:0}.clothing-shopper-options input[type=checkbox]{width:auto;flex:none}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
@@ -168,6 +168,9 @@
     <div class="clothing-shopper-options"><label><input type="checkbox" name="shoppers" value="芳語"> 芳語</label><label><input type="checkbox" name="shoppers" value="柏維"> 柏維</label><label><input type="checkbox" name="shoppers" value="威穎"> 威穎</label><label><input type="checkbox" name="shoppers" value="琪婕"> 琪婕</label></div>
   </fieldset>
   <label>商品網址（選填）<input name="product_url" type="url" maxlength="1000" placeholder="https://"></label>
+  <button class="soft" type="button" id="clothing-color-lookup">讀取顏色</button>
+  <p id="clothing-color-status" role="status"></p>
+  <label id="clothing-color-choice-label" hidden>商品頁顏色<select id="clothing-color-choice"></select></label>
   <label>商品照片（選填）<input id="clothing-photo-input" type="file" accept="image/*"></label>
   <img id="clothing-photo-preview" alt="商品照片預覽" hidden>
   <button class="soft" type="button" id="clothing-photo-remove" hidden>移除照片</button>
@@ -1070,6 +1073,70 @@ const clothingStatus=document.querySelector('#clothing-status');
 const clothingEditor=document.querySelector('#clothing-editor');
 const clothingForm=document.querySelector('#clothing-form');
 const clothingError=document.querySelector('#clothing-error');
+const colorLookupButton=document.querySelector('#clothing-color-lookup');
+const colorLookupStatus=document.querySelector('#clothing-color-status');
+const colorChoice=document.querySelector('#clothing-color-choice');
+const colorChoiceLabel=document.querySelector('#clothing-color-choice-label');
+let colorLookupRequest=0;
+
+function resetColorLookup(){
+  ++colorLookupRequest;
+  colorLookupButton.disabled=false;
+  colorLookupStatus.replaceChildren();
+  colorChoice.replaceChildren();
+  colorChoiceLabel.hidden=true;
+}
+
+for(const field of ['product_url','product_code','brand']){
+  clothingForm.elements.namedItem(field).addEventListener('input',resetColorLookup);
+}
+
+colorChoice.onchange=()=>{
+  if(colorChoice.value)clothingForm.elements.namedItem('color').value=colorChoice.value;
+};
+
+colorLookupButton.onclick=async()=>{
+  if(!wishMember||clothingBusy)return;
+  resetColorLookup();
+  const request=++colorLookupRequest;
+  const url=clothingProductUrl(clothingForm.elements.namedItem('product_url').value.trim());
+  const brand=clothingForm.elements.namedItem('brand').value;
+  const code=clothingForm.elements.namedItem('product_code').value.trim();
+  const officialHost=brand==='GU'?'www.gu-global.com':'www.uniqlo.com';
+  if(!url||new URL(url).protocol!=='https:'||new URL(url).hostname!==officialHost){
+    colorLookupStatus.textContent='請貼與品牌相符的官方商品頁網址。';
+    return;
+  }
+  colorLookupButton.disabled=true;
+  colorLookupStatus.textContent='正在讀取商品頁顏色…';
+  try{
+    const {data,error}=await api.functions.invoke('trip-clothing-colors',{body:{url,brand,code}});
+    if(request!==colorLookupRequest||!clothingEditor.open)return;
+    if(error||!Array.isArray(data?.colors)||!data.colors.length){
+      colorLookupStatus.textContent='讀不到商品頁的顏色，可直接手動填寫。台灣版 UNIQLO 網址可填六位數貨號後再試。';
+      return;
+    }
+    const blank=el('option','請選擇要買的顏色');
+    blank.value='';
+    colorChoice.append(blank);
+    for(const color of data.colors){
+      const option=el('option',color);
+      option.value=color;
+      colorChoice.append(option);
+    }
+    const link=el('a',data.region==='JP'?'日本官方商品頁':'官方商品頁（'+data.region+'）');
+    link.href=data.url;
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    colorLookupStatus.replaceChildren(document.createTextNode('顏色來源為'),link,
+      document.createTextNode(data.fallback?'。以同貨號查詢，當地販售顏色可能不同。':'。'));
+    colorChoiceLabel.hidden=false;
+  }catch{
+    if(request===colorLookupRequest&&clothingEditor.open)colorLookupStatus.textContent='讀取失敗，可直接手動填寫。';
+  }finally{
+    if(request===colorLookupRequest)colorLookupButton.disabled=false;
+  }
+};
 const clothingPhotoInput=document.querySelector('#clothing-photo-input');
 const clothingPhotoPreview=document.querySelector('#clothing-photo-preview');
 const clothingPhotoRemove=document.querySelector('#clothing-photo-remove');
@@ -1220,6 +1287,7 @@ function openClothing(row=null){
   if(!wishMember||clothingBusy||(row&&!canEditWishes))return;
   clothingEditId=row?.id??null;
   clothingForm.reset();
+  resetColorLookup();
   ++clothingPhotoRequest;
   clothingPhotoChanged=false;
   clothingPhotoLoading=false;
