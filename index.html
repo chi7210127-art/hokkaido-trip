@@ -160,7 +160,7 @@
 <p id="wish-schedule-status" role="status"></p>
 <div class="form-actions"><button class="primary" type="submit">加入並儲存</button><button class="soft" type="button" id="wish-schedule-cancel">取消</button></div></form></dialog>
 <dialog id="editor"><form id="form"><h2 id="form-title"></h2><label>行程名稱<input name="title" required maxlength="120"></label><label>時間（可留空）<input name="time" type="time"></label><label>地點或 Google 地圖連結<input name="place" maxlength="500"></label><label>預計停留／移動時間<input name="duration" maxlength="60" placeholder="例如 30 分鐘"></label><label>備註<textarea name="note" maxlength="1000" placeholder="交通方式、預留時間或待確認事項"></textarea></label><p id="edit-status" role="status"></p><div class="form-actions"><button class="primary" type="submit">儲存</button><button class="soft" type="button" id="cancel">取消</button><button class="soft danger" type="button" id="remove">刪除</button></div></form></dialog>
-<dialog id="copy-entry"><form id="copy-form"><h2>複製到其他天</h2><p id="copy-title"></p><label>目標日期<select id="copy-day" required></select></label><p id="copy-status" role="status"></p><div class="form-actions"><button type="submit" class="primary">複製並儲存</button><button type="button" class="soft" id="copy-cancel">取消</button></div></form></dialog><dialog id="login"><form id="auth-form"><h2>旅伴登入</h2><label>電子郵件<input name="email" type="email" autocomplete="username" required></label><label>密碼<input name="password" type="password" autocomplete="current-password" required></label><p id="auth-status" role="status"></p><div class="form-actions"><button class="primary" type="submit">登入</button><button class="soft" type="button" id="login-close">取消</button></div></form></dialog><dialog id="history"><h2>修改紀錄</h2><div id="history-list"></div><button class="soft" id="history-close">關閉</button></dialog><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script>
+<dialog id="copy-entry"><form id="copy-form"><h2>複製到其他天</h2><p id="copy-title"></p><label>目標日期<select id="copy-day" required></select></label><p id="copy-status" role="status"></p><div class="form-actions"><button type="submit" class="primary">複製並儲存</button><button type="button" class="soft" id="copy-cancel">取消</button></div></form></dialog><dialog id="login"><form id="auth-form"><h2 id="trip-auth-heading">旅伴登入</h2><label>英文帳號<input name="alias" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-z0-9][a-z0-9_]{1,23}" maxlength="24" required></label><label><span id="trip-password-label">密碼</span><input name="password" type="password" autocomplete="current-password" maxlength="128" required></label><label id="trip-password-confirm" hidden>確認密碼<input name="confirmation" type="password" autocomplete="new-password" disabled></label><p id="auth-status" role="status"></p><div class="form-actions"><button class="primary" type="submit">登入</button><button class="soft" type="button" id="login-close">取消</button></div></form></dialog><dialog id="history"><h2>修改紀錄</h2><div id="history-list"></div><button class="soft" id="history-close">關閉</button></dialog><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script>
 const days=[
   {
     "date": "12/09",
@@ -644,6 +644,30 @@ const syncStatus=document.querySelector('#sync-status');
 const login=document.querySelector('#login');
 const authForm=document.querySelector('#auth-form');
 const authStatus=document.querySelector('#auth-status');
+const authFragment=new URLSearchParams(location.hash.slice(1));
+const setupAlias=authFragment.get('activate');
+const setupCode=authFragment.get('code');
+let authSetup=false,loginAlias='';
+
+function openTripLogin(activate=false){
+  authForm.reset();
+  authSetup=activate;
+  const alias=authForm.elements.namedItem('alias');
+  const password=authForm.elements.namedItem('password');
+  const confirmation=authForm.elements.namedItem('confirmation');
+  alias.readOnly=activate;
+  alias.value=activate?setupAlias:'';
+  password.autocomplete=activate?'new-password':'current-password';
+  password.minLength=activate?8:1;
+  confirmation.required=activate;
+  confirmation.disabled=!activate;
+  document.querySelector('#trip-password-confirm').hidden=!activate;
+  document.querySelector('#trip-auth-heading').textContent=activate?'設定旅伴密碼':'旅伴登入';
+  document.querySelector('#trip-password-label').textContent=activate?'新密碼（至少 8 字元）':'密碼';
+  authForm.querySelector('[type=submit]').textContent=activate?'啟用並登入':'登入';
+  authStatus.textContent='';
+  login.showModal();
+}
 const historyDialog=document.querySelector('#history');
 let version=null, member=null, wishMember=null, contributor=null, canEditWishes=false, busy=false;
 
@@ -666,7 +690,7 @@ async function setTripAccess(user){
 
 function showSynced(){
   syncStatus.textContent='已同步';
-  document.querySelector('#sync-version').textContent='版本 '+version+(wishMember?' · '+wishMember.email:'')+(contributor?'（可新增收藏和支出）':wishMember&&!member?'（只可編輯收藏）':'');
+  document.querySelector('#sync-version').textContent='版本 '+version+(wishMember?' · '+(loginAlias||wishMember.app_metadata?.trip_alias||'旅伴已登入'):'')+(contributor?'（可新增收藏和支出）':wishMember&&!member?'（只可編輯收藏）':'');
 }
 function showAccess(){
   document.body.classList.toggle('can-edit',Boolean(member&&version!==null));
@@ -725,8 +749,7 @@ document.addEventListener('keydown',event=>{
 });
 document.querySelector('#login-button').onclick=()=>{
   if(!api){syncStatus.textContent='共用資料庫尚未連線。';return;}
-  authStatus.textContent='';
-  login.showModal();
+  openTripLogin();
 };
 document.querySelector('#logout').onclick=async()=>{syncMenu.open=false;
   const {error}=await api.auth.signOut();
@@ -740,17 +763,37 @@ authForm.onsubmit=async event=>{
   const button=authForm.querySelector('[type=submit]');
   button.disabled=true;
   try{
+    authStatus.textContent='';
     const fields=new FormData(authForm);
-    const {data,error}=await api.auth.signInWithPassword({
-      email:String(fields.get('email')).trim(),password:String(fields.get('password'))
+    const alias=String(fields.get('alias')).trim().toLowerCase();
+    const password=String(fields.get('password'));
+    if(authSetup&&password!==fields.get('confirmation')){
+      authStatus.textContent='兩次輸入的密碼不同。';
+      return;
+    }
+    const response=await fetch(config.url+'/functions/v1/trip-alias-login',{
+      method:'POST',headers:{apikey:config.key,'Content-Type':'application/json'},
+      body:JSON.stringify(authSetup?{alias,password,code:setupCode}:{alias,password})
     });
-    if(error){authStatus.textContent='登入失敗，請確認電子郵件和密碼。';return;}
+    const tokens=await response.json();
+    if(!response.ok){
+      authStatus.textContent=authSetup
+        ?tokens.error==='weak_password'?'密碼不符合安全要求，請換一組。':'無法啟用，請確認連結尚未使用或逾期。若剛剛已啟用，可以直接登入。'
+        :response.status===503?'登入服務暫時無法連線。':'帳號或密碼有誤。多次嘗試後請稍候再試。';
+      return;
+    }
+    const {data,error}=await api.auth.setSession({access_token:tokens.access_token,refresh_token:tokens.refresh_token});
+    if(error||!data.user){authStatus.textContent='登入未完成，請再試一次。';return;}
     if(!await setTripAccess(data.user)){
       await api.auth.signOut();
       authStatus.textContent='這個帳號沒有行程或收藏編輯權限。';
       return;
     }
+    loginAlias=alias;
+    if(authSetup)history.replaceState(null,'',location.pathname+location.search);
     authForm.reset();login.close();showAccess();await refresh();void loadWishes();void loadExpenses();
+  }catch{
+    authStatus.textContent='連線中斷，請稍後再試。';
   }finally{button.disabled=false;}
 };
 
@@ -835,12 +878,15 @@ async function init(){
   if(!api){syncStatus.textContent='共用資料庫尚未連線，目前顯示預設行程。';return;}
   api.auth.onAuthStateChange((event)=>{
     if(event==='SIGNED_OUT'){
-      member=null;wishMember=null;contributor=null;canEditWishes=false;showAccess();void loadExpenses();if(editor.open)editor.close();if(copyDialog.open)copyDialog.close();if(wishEditor.open)wishEditor.close();document.querySelector('#wish-photo-dialog').close();if(scheduleDialog.open)scheduleDialog.close();void refresh();void loadWishes();
+      member=null;wishMember=null;contributor=null;canEditWishes=false;loginAlias='';showAccess();void loadExpenses();if(editor.open)editor.close();if(copyDialog.open)copyDialog.close();if(wishEditor.open)wishEditor.close();document.querySelector('#wish-photo-dialog').close();if(scheduleDialog.open)scheduleDialog.close();void refresh();void loadWishes();
     }
   });
   const {data}=await api.auth.getSession();
   if(data.session)await setTripAccess(data.session.user);
   showAccess();
+  if(/^(wayne|jeffrey)$/.test(setupAlias??'')&&/^[a-f0-9]{48}$/.test(setupCode??'')){
+    openTripLogin(true);
+  }
   await refresh();
   void loadWishes();
   void loadExpenses();
