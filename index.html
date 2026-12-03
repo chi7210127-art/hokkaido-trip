@@ -691,7 +691,7 @@ async function setTripAccess(user){
 
 function showSynced(){
   syncStatus.textContent='已同步';
-  document.querySelector('#sync-version').textContent='版本 '+version+(wishMember?' · '+(loginAlias||wishMember.app_metadata?.trip_alias||'旅伴已登入'):'')+(contributor?'（可新增收藏和支出）':wishMember&&!member?'（只可編輯收藏）':'');
+  document.querySelector('#sync-version').textContent='版本 '+version+(wishMember?' · '+(loginAlias||wishMember.app_metadata?.trip_alias||'旅伴已登入'):'')+(contributor?'（可新增收藏和支出，並刪除自己新增的項目）':wishMember&&!member?'（只可編輯收藏）':'');
 }
 function showAccess(){
   document.body.classList.toggle('can-edit',Boolean(member&&version!==null));
@@ -1124,19 +1124,21 @@ function renderWishes(){
     const remove=el('button','移除收藏');
     remove.type='button';
     remove.onclick=async()=>{
-      if(!wishMember||remove.disabled||!confirm('移除「'+wish.name+'」？共用收藏清單也會更新。'))return;
+      if((!canEditWishes&&!ownsContribution(wish))||remove.disabled||!confirm('移除「'+wish.name+'」？共用收藏清單也會更新。'))return;
+      const user=wishMember?.id;
       remove.disabled=true;
       try{
-        const {error}=await api.from('hokkaido_wishlist').update({archived:true}).eq('id',wish.id).eq('archived',false).select('id').maybeSingle();
-        if(error){wishStatus.textContent='無法移除收藏，請稍後再試。';return;}
+        const {data,error}=canEditWishes
+          ? await api.from('hokkaido_wishlist').update({archived:true}).eq('id',wish.id).eq('archived',false).select('id').maybeSingle()
+          : await api.rpc('hokkaido_archive_own_entry',{p_kind:'wishlist',p_id:wish.id});
+        if(wishMember?.id!==user)return;
+        if(error||(data!==null&&data!==true&&!data?.id)||(!canEditWishes&&data!==true)){wishStatus.textContent='無法移除收藏，請稍後再試。';return;}
         wishRows=wishRows.filter(item=>item.id!==wish.id);
         renderWishes();
       }finally{remove.disabled=false;}
     };
-    if(canEditWishes){
-      actions.append(edit,done);
-      if(typeof wish.archived==='boolean')actions.append(remove);
-    }
+    if(canEditWishes)actions.append(edit,done);
+    if((canEditWishes||ownsContribution(wish))&&typeof wish.archived==='boolean')actions.append(remove);
     if(member&&wish.planned_day===null){
       const schedule=el('button','加入行程');
       schedule.onclick=()=>{
@@ -1152,6 +1154,10 @@ function renderWishes(){
     card.append(actions);
     wishList.append(card);
   }
+}
+
+function ownsContribution(row){
+  return Boolean(contributor && row.created_by===contributor.id);
 }
 
 function openWishEditor(wish){
@@ -1510,14 +1516,15 @@ function renderExpenseDetails(list,rows){
       remove.onclick=()=>removeExpense(expense,remove);
       const actions=el('div','');
       actions.className='expense-actions';
-      if(member)actions.append(edit,remove);
+      if(member)actions.append(edit);
+      if(member||ownsContribution(expense))actions.append(remove);
       const paid=expenseSum(payments);
       const remaining=paid-expenseSum(shares);
       card.append(el('h3',expense.item),el('p',expense.expense_date),el('strong',money(paid)),mine,
         el('p','全部實付 · '+describe(payments)),
         el('p',shares.length?'全部分攤 · '+describe(shares):'未填分攤金額'));
       if(remaining>0n&&(expense.payments!=null||shares.length))card.append(el('p','待分攤 '+money(remaining)));
-      if(member)card.append(actions);
+      if(actions.childElementCount)card.append(actions);
       group.append(card);
     }
     list.append(group);
@@ -1680,8 +1687,8 @@ async function loadExpenses(){
 }
 
 async function removeExpense(expense,button){
-  const user=member?.id;
-  if(!user||expenseSaving)return;
+  const user=(member??contributor)?.id;
+  if(!user||expenseSaving||(!member&&!ownsContribution(expense)))return;
   if(typeof expense.archived!=='boolean'){
     expenseStatus.textContent='請先執行記帳刪除 SQL，再重新整理網頁。';
     return;
@@ -1691,10 +1698,12 @@ async function removeExpense(expense,button){
   expenseMutation++;
   button.disabled=true;
   try{
-    const {data,error}=await api.from('hokkaido_expenses').update({archived:true})
-      .eq('id',expense.id).eq('archived',false).select('id,archived').maybeSingle();
-    if(member?.id!==user)return;
-    if(error||data?.archived!==true){
+    const {data,error}=member
+      ? await api.from('hokkaido_expenses').update({archived:true})
+        .eq('id',expense.id).eq('archived',false).select('id,archived').maybeSingle()
+      : await api.rpc('hokkaido_archive_own_entry',{p_kind:'expense',p_id:expense.id});
+    if((member??contributor)?.id!==user)return;
+    if(error||(data!==true&&data?.archived!==true)){
       expenseStatus.textContent='這筆目前無法刪除。請重新整理後再試。';
       return;
     }
@@ -1702,7 +1711,7 @@ async function removeExpense(expense,button){
     renderExpenses();
     expenseStatus.textContent='已刪除這筆支出。';
   }catch{
-    if(member?.id===user)expenseStatus.textContent='連線失敗，請重新整理確認這筆支出的狀態。';
+    if((member??contributor)?.id===user)expenseStatus.textContent='連線失敗，請重新整理確認這筆支出的狀態。';
   }finally{
     expenseSaving=false;
     button.disabled=false;
