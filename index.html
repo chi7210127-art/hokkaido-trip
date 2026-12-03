@@ -83,6 +83,7 @@
 .trip-settlement-header button{font-size:13px;padding:4px 9px}
 .trip-settlement p{margin:4px 0;font-size:12px;color:var(--muted)}
 .trip-priority{display:inline-block;padding:1px 8px;border-radius:999px;background:#e7f3ff;color:#245784;font-size:13px}.trip-priority.optional{background:#edf2f7;color:#40566e}.trip-feature-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 0;border-bottom:1px solid var(--line)}.trip-feature-row>span:first-child{flex:1;min-width:120px}.trip-feature-row select{max-width:100%;font:inherit}.trip-delay-warning{color:#963725}.trip-feature-list{padding:0 12px}.trip-feature-row label{margin:0}
+.clothing-photo{grid-column:1;justify-self:start;padding:0;background:transparent;border:0;border-radius:9px}.clothing-photo img,#clothing-photo-preview{display:block;width:94px;height:94px;object-fit:contain;border-radius:9px;background:var(--paper)}#clothing-photo-preview[hidden]{display:none}.clothing-link{grid-column:1;justify-self:start}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
 <main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button><button type="button" id="show-hotel" aria-controls="hotel-view" aria-pressed="false">住宿資訊</button><button type="button" id="show-wishes" aria-controls="wish-view" aria-pressed="false">想吃・想買</button><button type="button" id="show-clothing" aria-controls="clothing-view" aria-pressed="false">GU・UNIQLO</button><button type="button" id="show-expenses" aria-controls="expense-view" aria-pressed="false">記帳</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
@@ -159,6 +160,11 @@
   <label>品名<input name="name" maxlength="120" required></label>
   <label>貨號<input name="product_code" maxlength="60" required autocapitalize="off" spellcheck="false"></label>
   <label>台幣價格（NT$）<input name="price_twd" type="number" min="0" max="999999999" step="0.01" inputmode="decimal" required></label>
+  <label>尺寸（選填）<input name="size" maxlength="60" placeholder="例如 M、L 或 25 cm"></label>
+  <label>商品網址（選填）<input name="product_url" type="url" maxlength="1000" placeholder="https://"></label>
+  <label>商品照片（選填）<input id="clothing-photo-input" type="file" accept="image/*"></label>
+  <img id="clothing-photo-preview" alt="商品照片預覽" hidden>
+  <button class="soft" type="button" id="clothing-photo-remove" hidden>移除照片</button>
   <p id="clothing-error" role="status"></p>
   <div class="form-actions"><button class="primary" type="submit">儲存</button><button class="soft" type="button" id="clothing-cancel">取消</button></div>
 </form></dialog>
@@ -192,7 +198,7 @@
 <button id="wish-photo-remove" type="button" class="soft" hidden>移除照片</button>
 <p id="wish-form-status" role="status"></p>
 <div class="form-actions"><button class="primary" type="submit">儲存收藏</button><button class="soft" type="button" id="wish-cancel">取消</button></div></form></dialog>
-<dialog id="wish-photo-dialog" aria-label="收藏照片"><img id="wish-photo-large" alt=""><form method="dialog"><button class="soft">關閉照片</button></form></dialog>
+<dialog id="wish-photo-dialog" aria-label="查看照片"><img id="wish-photo-large" alt=""><form method="dialog"><button class="soft">關閉照片</button></form></dialog>
 <dialog id="wish-schedule" aria-labelledby="wish-schedule-heading"><form id="wish-schedule-form">
 <h2 id="wish-schedule-heading">加入行程</h2><p id="wish-schedule-title"></p>
 <label>日期<select name="day" required></select></label>
@@ -1058,7 +1064,60 @@ const clothingStatus=document.querySelector('#clothing-status');
 const clothingEditor=document.querySelector('#clothing-editor');
 const clothingForm=document.querySelector('#clothing-form');
 const clothingError=document.querySelector('#clothing-error');
+const clothingPhotoInput=document.querySelector('#clothing-photo-input');
+const clothingPhotoPreview=document.querySelector('#clothing-photo-preview');
+const clothingPhotoRemove=document.querySelector('#clothing-photo-remove');
+const clothingSubmit=clothingForm.querySelector('[type=submit]');
 let clothingRows=[],clothingEditId=null,clothingBusy=false,clothingRead=0;
+let clothingPhoto='',clothingPhotoChanged=false,clothingPhotoLoading=false,clothingPhotoRequest=0;
+
+function setClothingPhoto(photo){
+  clothingPhoto=photo;
+  if(photo)clothingPhotoPreview.src=photo;
+  else clothingPhotoPreview.removeAttribute('src');
+  clothingPhotoPreview.hidden=clothingPhotoRemove.hidden=!photo;
+}
+
+function clothingProductUrl(value){
+  try{
+    const url=new URL(value);
+    return ['https:','http:'].includes(url.protocol)&&!url.username&&!url.password?url.href:'';
+  }catch{return '';}
+}
+
+clothingPhotoInput.onchange=async()=>{
+  const file=clothingPhotoInput.files[0];
+  if(!file)return;
+  const request=++clothingPhotoRequest;
+  clothingPhotoLoading=true;
+  clothingSubmit.disabled=true;
+  clothingError.textContent='正在處理照片…';
+  try{
+    const photo=await compressWishPhoto(file);
+    if(request!==clothingPhotoRequest||!clothingEditor.open)return;
+    setClothingPhoto(photo);
+    clothingPhotoChanged=true;
+    clothingError.textContent='';
+  }catch(error){
+    if(request===clothingPhotoRequest&&clothingEditor.open)clothingError.textContent=error instanceof Error?error.message:'無法處理這張照片。';
+  }finally{
+    if(request===clothingPhotoRequest){
+      clothingPhotoInput.value='';
+      clothingPhotoLoading=false;
+      clothingSubmit.disabled=clothingBusy;
+    }
+  }
+};
+
+clothingPhotoRemove.onclick=()=>{
+  ++clothingPhotoRequest;
+  clothingPhotoInput.value='';
+  clothingPhotoLoading=false;
+  clothingPhotoChanged=true;
+  clothingSubmit.disabled=clothingBusy;
+  clothingError.textContent='';
+  setClothingPhoto('');
+};
 
 function renderClothing(){
   clothingList.replaceChildren();
@@ -1070,7 +1129,7 @@ function renderClothing(){
     for(const row of rows){
       const item=el('article','');
       item.className='expense-card';
-      item.append(el('h3',row.name),el('p','貨號 '+row.product_code+(row.bought?' · 已買':' · 待買')),
+      item.append(el('h3',row.name),el('p','貨號 '+row.product_code+(row.size?' · 尺寸 '+row.size:'')+(row.bought?' · 已買':' · 待買')),
         el('strong',repaymentMoney('TWD',minorMoney(row.price_twd)??0n)));
       const actions=el('div','');
       actions.className='expense-actions';
@@ -1091,6 +1150,33 @@ function renderClothing(){
         actions.append(remove);
       }
       if(actions.childElementCount)item.append(actions);
+      if(photoPattern.test(row.photo??'')){
+        const thumbnail=el('button','');
+        thumbnail.type='button';
+        thumbnail.className='clothing-photo';
+        thumbnail.setAttribute('aria-label','放大 '+row.name+' 的照片');
+        const img=el('img','');
+        img.src=row.photo;
+        img.alt=row.name;
+        img.loading='lazy';
+        thumbnail.onclick=()=>{
+          const full=document.querySelector('#wish-photo-large');
+          full.src=row.photo;
+          full.alt=row.name;
+          document.querySelector('#wish-photo-dialog').showModal();
+        };
+        thumbnail.append(img);
+        item.append(thumbnail);
+      }
+      const url=clothingProductUrl(row.product_url);
+      if(url){
+        const link=el('a','開啟商品頁');
+        link.href=url;
+        link.target='_blank';
+        link.rel='noopener noreferrer';
+        link.className='clothing-link';
+        item.append(link);
+      }
       group.append(item);
     }
     clothingList.append(group);
@@ -1125,10 +1211,15 @@ function openClothing(row=null){
   if(!wishMember||clothingBusy||(row&&!canEditWishes))return;
   clothingEditId=row?.id??null;
   clothingForm.reset();
+  ++clothingPhotoRequest;
+  clothingPhotoChanged=false;
+  clothingPhotoLoading=false;
+  clothingSubmit.disabled=false;
+  setClothingPhoto(photoPattern.test(row?.photo??'')?row.photo:'');
   clothingError.textContent='';
   document.querySelector('#clothing-form-title').textContent=row?'編輯必買品':'新增必買品';
   if(row){
-    for(const field of ['brand','name','product_code','price_twd'])clothingForm.elements.namedItem(field).value=row[field];
+    for(const field of ['brand','name','product_code','price_twd','size','product_url'])clothingForm.elements.namedItem(field).value=row[field]??'';
   }
   clothingEditor.showModal();
 }
@@ -1162,10 +1253,18 @@ clothingAdd.onclick=()=>openClothing();
 document.querySelector('#clothing-cancel').onclick=()=>clothingEditor.close();
 clothingForm.onsubmit=event=>{
   event.preventDefault();
-  if(clothingEditId&&!canEditWishes)return;
+  if(clothingPhotoLoading||(clothingEditId&&!canEditWishes))return;
   const values=Object.fromEntries(new FormData(clothingForm));
   values.name=values.name.trim();
   values.product_code=values.product_code.trim();
+  values.size=values.size.trim();
+  const enteredUrl=values.product_url.trim();
+  values.product_url=clothingProductUrl(enteredUrl);
+  if(enteredUrl&&(!values.product_url||values.product_url.length>1000)){
+    clothingError.textContent='請填完整的 https:// 或 http:// 商品網址。';
+    return;
+  }
+  if(clothingPhotoChanged)values.photo=clothingPhoto;
   if(!values.name||!values.product_code){clothingError.textContent='請填品名和貨號。';return;}
   void mutateClothing(()=>{
     const table=api.from('hokkaido_clothing_wishes');
