@@ -266,7 +266,7 @@
 <dialog id="wish-schedule" aria-labelledby="wish-schedule-heading"><form id="wish-schedule-form">
 <h2 id="wish-schedule-heading">加入行程</h2><p id="wish-schedule-title"></p>
 <label>日期<select name="day" required></select></label>
-<label>時間（可留空）<input name="time" type="time"></label>
+<label>掛在哪個行程底下<select name="stop" required></select></label>
 <p id="wish-schedule-status" role="status"></p>
 <div class="form-actions"><button class="primary" type="submit">加入並儲存</button><button class="soft" type="button" id="wish-schedule-cancel">取消</button></div></form></dialog>
 <dialog id="editor"><form id="form"><h2 id="form-title"></h2><label>行程名稱<input name="title" required maxlength="120"></label><label>時間（可留空）<input name="time" type="time"></label><label>地點或 Google 地圖連結<input name="place" maxlength="500"></label><label>預計停留／移動時間<input name="duration" maxlength="60" placeholder="例如 30 分鐘"></label><label>行程優先度<select name="priority"><option value="">一般</option><option value="must">必去</option><option value="optional">有空再去</option></select></label><label>備註<textarea name="note" maxlength="1000" placeholder="交通方式、預留時間或待確認事項"></textarea></label><p id="edit-status" role="status"></p><div class="form-actions"><button class="primary" type="submit">儲存</button><button class="soft" type="button" id="cancel">取消</button><button class="soft danger" type="button" id="remove">刪除</button></div></form></dialog>
@@ -276,6 +276,21 @@ const dates=document.querySelector('#dates'),timeline=document.querySelector('#t
 let active=0,selected=-1;
 let items=[];
 function el(tag,value){const node=document.createElement(tag);node.textContent=value;return node;}
+const wishStopMarker='\n[順路清單]';
+function splitStopNote(value){
+  const boundary=value.lastIndexOf(wishStopMarker);
+  if(boundary<0)return {note:value,wishes:[]};
+  try{
+    const wishes=JSON.parse(value.slice(boundary+wishStopMarker.length));
+    if(Array.isArray(wishes)&&wishes.every(wish=>wish&&typeof wish.name==='string'&&typeof wish.place==='string')){
+      return {note:value.slice(0,boundary),wishes};
+    }
+  }catch{}
+  return {note:value,wishes:[]};
+}
+function joinStopNote(note,wishes){
+  return wishes.length?note+wishStopMarker+JSON.stringify(wishes):note;
+}
 function render(){
   dates.replaceChildren();
   days.forEach((day,index)=>{
@@ -317,7 +332,36 @@ function render(){
       content.append(badge);
     }
     if(duration)content.append(el('p','預計 '+duration));
-    if(note)content.append(el('p',note));
+    const stop=splitStopNote(note);
+    if(stop.note)content.append(el('p',stop.note));
+    if(stop.wishes.length){
+      const details=el('details','');
+      details.append(el('summary','順路清單（'+stop.wishes.length+'）'));
+      const list=el('ul','');
+      stop.wishes.forEach((wish,wishIndex)=>{
+        const item=el('li',(wish.kind==='eat'?'想吃：':'想買：')+wish.name);
+        if(wish.place){
+          const map=/^https:\/\/(?:www\.google\.com\/maps\/|maps\.app\.goo\.gl\/)/i.test(wish.place)
+            ?wish.place:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(wish.place);
+          item.append(' ',wishLink('看地圖',map));
+        }
+        if(member){
+          const detach=el('button','移出');
+          detach.className='soft';
+          detach.setAttribute('aria-label','從順路清單移出 '+wish.name);
+          detach.onclick=async()=>{
+            const rows=items[active].slice();
+            rows[index]=rows[index].slice();
+            rows[index][3]=joinStopNote(stop.note,stop.wishes.filter((_,i)=>i!==wishIndex));
+            if(await saveChange(rows,'edit',title))render();
+          };
+          item.append(' ',detach);
+        }
+        list.append(item);
+      });
+      details.append(list);
+      content.append(details);
+    }
     const actions=el('div','');actions.className='actions';
     if(place){
       const map=el('a','看地圖');map.href=/^https:\/\/(?:www\.google\.com\/maps\/|maps\.app\.goo\.gl\/)/i.test(place)?place:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place);map.target='_blank';map.rel='noopener';actions.append(map);
@@ -347,6 +391,7 @@ function openEditor(index){
   selected=index;
   const values=items[active][index]||['','','','',''];
   ['time','title','place','note','duration'].forEach((name,i)=>{fields.namedItem(name).value=values[i];});
+  fields.namedItem('note').value=splitStopNote(values[3]).note;
   fields.namedItem('priority').value=values[5]??'';
   document.querySelector('#form-title').textContent=index<0?'新增行程':'編輯行程';
   document.querySelector('#remove').hidden=index<0;
@@ -359,6 +404,13 @@ form.onsubmit=async event=>{
   if(!row[1]){fields.namedItem('title').focus();return;}
   if(fields.namedItem('priority').value)row.push(fields.namedItem('priority').value);
   const rows=items[active].slice();
+  if(selected>=0){
+    row[3]=joinStopNote(row[3],splitStopNote(rows[selected][3]).wishes);
+    if([...row[3]].length>1000){
+      document.querySelector('#edit-status').textContent='備註和順路清單合計太長，請縮短備註。';
+      return;
+    }
+  }
   if(selected<0)rows.push(row);else rows[selected]=row;
   if(await saveChange(rows,selected<0?'add':'edit',row[1])){editor.close();render();}
 };
@@ -483,7 +535,7 @@ async function saveChange(next,action,title,targetDay=active){
       const message=error.code==='40001'
         ?'旅伴剛更新了行程。請保留你輸入的內容，關閉視窗並按「更新行程」後再試。'
         :'儲存失敗，請稍後再試。';
-      (copyDialog.open?copyStatus:editor.open?errorBox:syncStatus).textContent=message;
+      (scheduleDialog.open?scheduleStatus:copyDialog.open?copyStatus:editor.open?errorBox:syncStatus).textContent=message;
       return false;
     }
     items=data.days;
@@ -731,6 +783,7 @@ let copyRow=null;
 function openCopy(index){
   if(!member||version===null||busy)return;
   copyRow=items[active][index].slice();
+  copyRow[3]=splitStopNote(copyRow[3]).note;
   document.querySelector('#copy-title').textContent=copyRow[1];
   copyStatus.textContent='';
   copyDay.replaceChildren();
@@ -1664,6 +1717,8 @@ function renderWishes(){
         document.querySelector('#wish-schedule-title').textContent=wish.name;
         scheduleStatus.textContent='';
         scheduleForm.reset();
+        scheduleForm.elements.namedItem('day').value=String(active);
+        populateWishStops();
         scheduleDialog.showModal();
       };
       actions.append(schedule);
@@ -1737,31 +1792,56 @@ function renderScheduleDays(){
   }
   if(selectedDay!=='')select.value=selectedDay;
 }
+function populateWishStops(){
+  const select=scheduleForm.elements.namedItem('stop');
+  select.replaceChildren();
+  const day=scheduleForm.elements.namedItem('day').value;
+  const rows=day===''?[]:items[Number(day)]||[];
+  const placeholder=el('option',rows.length?'請選擇行程':'這天沒有可選的行程');
+  placeholder.value='';
+  select.append(placeholder);
+  rows.forEach(([time,title],index)=>{
+    const option=el('option',time?time+' '+title:title);
+    option.value=String(index);
+    select.append(option);
+  });
+  scheduleForm.querySelector('[type=submit]').disabled=!rows.length;
+}
+scheduleForm.elements.namedItem('day').onchange=populateWishStops;
 scheduleForm.onsubmit=async event=>{
   event.preventDefault();
   if(!member||busy||version===null||!wishScheduleId)return;
   const values=new FormData(scheduleForm);
+  if(values.get('day')===''||values.get('stop')==='')return;
   const target=Number(values.get('day'));
+  const index=Number(values.get('stop'));
+  const wish=wishRows.find(row=>row.id===wishScheduleId);
+  const rows=items[target]?.slice();
+  if(!wish||!rows?.[index])return;
+  const row=rows[index].slice();
+  const stop=splitStopNote(row[3]);
+  if(stop.wishes.some(entry=>entry.id===wish.id)){
+    scheduleStatus.textContent='這筆收藏已經在這一站的順路清單裡。';
+    return;
+  }
+  row[3]=joinStopNote(stop.note,[...stop.wishes,{id:wish.id,kind:wish.kind,name:wish.name,place:wish.place||''}]);
+  if([...row[3]].length>1000){
+    scheduleStatus.textContent='這一站的備註和順路清單已滿，可以改選其他行程。';
+    return;
+  }
+  rows[index]=row;
   const button=scheduleForm.querySelector('[type=submit]');
-  busy=true;
   button.disabled=true;
   try{
-    const {data,error}=await api.rpc('hokkaido_schedule_wish',{
-      p_id:wishScheduleId,p_version:version,p_day:target,p_time:values.get('time')
-    });
-    if(error){
-      scheduleStatus.textContent=error.code==='23505'?'這筆收藏已經排入行程。':'加入失敗。請更新行程後再試。';
-      return;
-    }
-    items=data.days;
-    version=data.revision;
+    if(!await saveChange(rows,'edit',row[1],target))return;
     active=target;
     render();
-    showSynced();
     scheduleDialog.close();
     document.querySelector('#show-itinerary').click();
-    document.querySelector('#day-title').scrollIntoView({block:'nearest'});
-  }finally{busy=false;button.disabled=false;}
+    const entry=timeline.children[index];
+    entry.querySelector('details').open=true;
+    entry.scrollIntoView({block:'nearest'});
+  }finally{button.disabled=false;}
 };
 
 const expenseView=document.querySelector('#expense-view');
