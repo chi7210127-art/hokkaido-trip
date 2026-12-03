@@ -95,22 +95,56 @@
   --green: #214f7a;
   --muted: #4d6279;
   --line: #e0e9f2;
-  --paper: #f6f9fd;
+  --paper: #f7fafd;
+  --display-font: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
   --soft-blue: #edf4fb;
   --action-ink: #45617d;
 }
 body {
-  background: linear-gradient(180deg, #edf4fb 0, #f8fbff 26rem, #f7faff 100%);
+  background: linear-gradient(180deg, #ecf3fa 0, #f7fafd 32rem, #f8fbfd 100%);
 }
-header {
-  background: radial-gradient(ellipse at 83% 5%, #497ba8, transparent 56%),
-              linear-gradient(135deg, #102a4a, #214f7a);
-  border-bottom: 1px solid #dbe8f4;
+body > header {
+  text-align: center;
+  padding: clamp(56px, 9vw, 106px) 22px clamp(48px, 8vw, 88px);
+  color: var(--ink);
+  background: radial-gradient(ellipse at 50% 5%, #fff 0, #ffffff9c 32%, transparent 68%),
+              linear-gradient(145deg, #edf5fc, #dce9f5 65%, #eff5fa);
+  border-bottom: 1px solid #dce8f2;
 }
-header::after { opacity: .24; }
+body > header::after { opacity: .55; }
+body > header .eyebrow {
+  color: #3d5b78;
+  font: 600 .74rem/1.4 system-ui, sans-serif;
+  letter-spacing: .27em;
+}
+body > header h1 {
+  margin: 17px 0 14px;
+  font-family: var(--display-font);
+  font-size: clamp(2.25rem, 8vw, 4.6rem);
+  font-weight: 700;
+  letter-spacing: .055em;
+  line-height: 1.25;
+}
+body > header p {
+  color: #3e5975;
+  font-size: clamp(.82rem, 2.1vw, 1rem);
+  letter-spacing: .045em;
+  line-height: 1.8;
+}
+.panel h2 {
+  font-family: var(--display-font);
+  letter-spacing: .028em;
+}
+#day-date {
+  color: var(--action-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .045em;
+}
 .panel {
   border-color: #e7eef5;
-  box-shadow: 0 5px 18px #1c3c5d0a;
+  border-radius: 19px;
+  box-shadow: 0 8px 28px #1c3c5d09;
 }
 nav button:not([aria-pressed="true"]),
 .view-switch button:not([aria-pressed="true"]),
@@ -129,6 +163,11 @@ nav button:not([aria-pressed="true"]):hover,
 }
 .soft.danger { color: #963725; }
 .view-switch { gap: 7px; padding-bottom: 14px; }
+.view-switch button, nav button { border-radius: 15px; }
+.view-switch button[aria-pressed="true"], nav button[aria-pressed="true"] {
+  box-shadow: 0 2px 7px #214f7a26;
+}
+.entry h3, .wish-card h3 { letter-spacing: .012em; }
 .entry { padding-block: 19px; }
 .entry time { color: var(--green); }
 .entry .actions { row-gap: 5px; }
