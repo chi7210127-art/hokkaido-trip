@@ -111,7 +111,16 @@ body > header {
               linear-gradient(145deg, #edf5fc, #dce9f5 65%, #eff5fa);
   border-bottom: 1px solid #dce8f2;
 }
-body > header::after { opacity: .55; }
+body > header::after {
+  opacity: .9;
+  background-image:
+    radial-gradient(circle at 14px 11px, #6f9fc5a6 0 1.1px, transparent 1.9px),
+    radial-gradient(circle at 47px 38px, #ffffff 0 2.2px, #7ca5c660 2.5px, transparent 3.3px),
+    radial-gradient(circle at 26px 31px, #91b6d3b8 0 1.6px, transparent 2.4px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body > header::after { animation-duration: 10s; }
+}
 body > header .eyebrow {
   color: #3d5b78;
   font: 600 .74rem/1.4 system-ui, sans-serif;
