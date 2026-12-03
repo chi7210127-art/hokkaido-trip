@@ -75,6 +75,7 @@
 #repayment-list{margin:0;padding:0 12px}
 #repayment-list .repayment-remove{color:#963725}
 #repayment-history[hidden]{display:none}
+.expense-even{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:#edf6ff;font-weight:700}.expense-even input{width:auto;flex:none}.expense-person input[readonly]{background:#f0f5fb}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
 <main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button><button type="button" id="show-hotel" aria-controls="hotel-view" aria-pressed="false">住宿資訊</button><button type="button" id="show-wishes" aria-controls="wish-view" aria-pressed="false">想吃・想買</button><button type="button" id="show-expenses" aria-controls="expense-view" aria-pressed="false">記帳</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
@@ -134,7 +135,7 @@
   <label>支出項目<input name="item" maxlength="120" placeholder="例如 晚餐、車票" required></label>
   <label>幣別<select name="currency"><option value="JPY">日幣 JPY</option><option value="TWD">台幣 TWD</option></select></label>
   <fieldset class="expense-split"><legend>誰先付</legend><div id="expense-payer-options"></div></fieldset>
-  <fieldset class="expense-split"><legend>幫誰付／應分攤金額</legend><div id="expense-participant-options"></div><small>勾選每位分攤人，填他實際應負擔的金額。付款人有自己的份也要填。</small></fieldset>
+  <fieldset class="expense-split"><legend>幫誰付／應分攤金額</legend><label class="expense-even"><input id="expense-even" type="checkbox"> 平均分攤</label><div id="expense-participant-options"></div><small>勾選要分攤的人，包含也要分攤的付款人。平均分攤會自動帶入金額。</small></fieldset>
   <p id="expense-balance" role="status"></p>
   <p id="expense-error" role="status"></p>
   <div class="form-actions"><button type="submit" class="primary">儲存支出</button><button type="button" class="soft" id="expense-cancel">取消</button></div>
@@ -1188,6 +1189,7 @@ const expenseStatus=document.querySelector('#expense-status');
 const expenseError=document.querySelector('#expense-error');
 const expenseGrid=document.querySelector('#expense-content');
 const expenseSubmit=expenseForm.querySelector('[type=submit]');
+const expenseEven=document.querySelector('#expense-even');
 const expenseNumber=new Intl.NumberFormat('zh-TW');
 let expenseRows=[],expenseEditing=null,expenseLoading=false,expenseSaving=false,expenseMutation=0;
 let repaymentRows=[],repaymentsReady=false,repaymentDraft=null;
@@ -1197,19 +1199,42 @@ const repaymentError=document.querySelector('#repayment-error');
 const repaymentSubmit=repaymentForm.querySelector('[type=submit]');
 const repaymentDate=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',dateStyle:'medium'});
 
-function readExpenseAmounts(record){
-  return Object.entries(record??{}).filter(([name,amount])=>
-    name.trim()&&Number.isSafeInteger(amount)&&amount>0);
+function minorMoney(value,currency){
+  const match=/^(?:(\d+)(?:\.(\d{0,2}))?|\.(\d{1,2}))$/.exec(String(value??'').trim());
+  if(!match)return null;
+  const whole=BigInt(match[1]??'0');
+  const fraction=BigInt((match[2]??match[3]??'').padEnd(2,'0'));
+  if(currency==='TWD')return whole*100n+fraction;
+  return fraction===0n?whole:null;
+}
+
+function decimalMoney(value,currency,grouped=false){
+  const divisor=currency==='TWD'?100n:1n;
+  const absolute=value<0n?-value:value;
+  const whole=absolute/divisor;
+  const cents=absolute%divisor;
+  const integer=grouped?expenseNumber.format(whole):String(whole);
+  return (value<0n?'-':'')+integer+(cents?'.'+String(cents).padStart(2,'0'):'');
+}
+
+function equalExpenseAmounts(total,count){
+  if(!count)return [];
+  const size=BigInt(count);
+  return Array.from({length:count},(_,i)=>total/size+(BigInt(i)<total%size?1n:0n));
+}
+
+function readExpenseAmounts(record,currency,allowZero=false){
+  return Object.entries(record??{}).map(([name,amount])=>[name,minorMoney(amount,currency)])
+    .filter(([name,amount])=>name.trim()&&amount!==null&&(allowZero||amount>0n));
 }
 
 function expenseLines(row){
-  const payments=row.payments===null||row.payments===undefined
-    ?[[row.payer.trim(),row.amount]]:readExpenseAmounts(row.payments);
-  if(row.shares!==null&&row.shares!==undefined)return {payments,shares:readExpenseAmounts(row.shares)};
+  const amount=minorMoney(row.amount,row.currency)??0n;
+  const payments=row.payments==null?[[row.payer.trim(),amount]]:readExpenseAmounts(row.payments,row.currency);
+  if(row.shares!=null)return {payments,shares:readExpenseAmounts(row.shares,row.currency,true)};
   const people=[...new Set((row.participants??[]).map(name=>name.trim()).filter(Boolean))];
-  const count=people.length;
-  const shares=people.map((name,index)=>[name,Math.floor(row.amount/count)+(index<row.amount%count?1:0)]);
-  return {payments,shares};
+  const values=equalExpenseAmounts(amount,people.length);
+  return {payments,shares:people.map((name,index)=>[name,values[index]])};
 }
 
 function expenseSum(lines){
@@ -1260,7 +1285,7 @@ function expenseDebts(rows,repayments=[]){
     }
   }
   for(const repayment of repayments){
-    add(repayment.paid_by,repayment.paid_to,repayment.currency,-BigInt(repayment.amount));
+    add(repayment.paid_by,repayment.paid_to,repayment.currency,-(minorMoney(repayment.amount,repayment.currency)??0n));
   }
   const debts=[];
   for(const pair of pairs.values()){
@@ -1330,7 +1355,7 @@ function renderExpensePeople(target,paid,costs,transfers){
       row.className=style;
       const header=el('th',label);
       header.scope='row';
-      row.append(header,el('td','¥'+expenseNumber.format(totals.JPY)),el('td','NT$'+expenseNumber.format(totals.TWD)));
+      row.append(header,el('td',repaymentMoney('JPY',totals.JPY)),el('td',repaymentMoney('TWD',totals.TWD)));
       body.append(row);
     }
     table.append(head,body);
@@ -1342,8 +1367,8 @@ function renderExpensePeople(target,paid,costs,transfers){
 function renderExpenses(){
   const {all,people}=expenseTotals(expenseRows);
   const debts=expenseDebts(expenseRows,repaymentRows);
-  document.querySelector('#expense-jpy').textContent='¥'+expenseNumber.format(all.JPY);
-  document.querySelector('#expense-twd').textContent='NT$'+expenseNumber.format(all.TWD);
+  document.querySelector('#expense-jpy').textContent=repaymentMoney('JPY',all.JPY);
+  document.querySelector('#expense-twd').textContent=repaymentMoney('TWD',all.TWD);
   renderExpensePeople(document.querySelector('#expense-people'),people,expenseOwnCosts(expenseRows),expenseTransfers(debts));
   const list=document.querySelector('#expense-list');
   const pending=document.querySelector('#expense-pending');
@@ -1410,8 +1435,7 @@ function renderExpenseDetails(list,rows){
       group.append(empty);
     }
     for(const {expense,payments,shares} of records){
-      const prefix=expense.currency==='JPY'?'¥':'NT$';
-      const money=value=>prefix+expenseNumber.format(value);
+      const money=value=>repaymentMoney(expense.currency,value);
       const describe=lines=>lines.map(([person,value])=>person+' '+money(value)).join('、');
       const personal=[];
       const personalPaid=payments.find(([person])=>person===name)?.[1];
@@ -1447,7 +1471,7 @@ function renderExpenseDetails(list,rows){
 }
 
 function repaymentMoney(currency,amount){
-  return (currency==='JPY'?'¥':'NT$')+expenseNumber.format(amount);
+  return (currency==='JPY'?'¥':'NT$')+decimalMoney(amount,currency,true);
 }
 
 function renderRepayments(){
@@ -1459,12 +1483,12 @@ function renderRepayments(){
     const row=el('li','');
     const actions=el('div','');
     actions.className='repayment-actions';
-    actions.append(el('strong',repaymentMoney(entry.currency,entry.amount)));
+    actions.append(el('strong',repaymentMoney(entry.currency,minorMoney(entry.amount,entry.currency)??0n)));
     if(repaymentsReady&&typeof entry.archived==='boolean'){
       const remove=el('button','刪除');
       remove.type='button';
       remove.className='soft repayment-remove';
-      remove.setAttribute('aria-label','刪除還款：'+entry.paid_by+' 還給 '+entry.paid_to+' '+repaymentMoney(entry.currency,entry.amount));
+      remove.setAttribute('aria-label','刪除還款：'+entry.paid_by+' 還給 '+entry.paid_to+' '+repaymentMoney(entry.currency,minorMoney(entry.amount,entry.currency)??0n));
       remove.onclick=()=>removeRepayment(entry,remove);
       actions.append(remove);
     }
@@ -1476,7 +1500,7 @@ function renderRepayments(){
 async function removeRepayment(entry,button){
   const user=member?.id;
   if(!user||!repaymentsReady||expenseSaving)return;
-  if(!confirm('刪除 '+entry.paid_by+' 還給 '+entry.paid_to+' 的 '+repaymentMoney(entry.currency,entry.amount)+'？欠款將重新計算。'))return;
+  if(!confirm('刪除 '+entry.paid_by+' 還給 '+entry.paid_to+' 的 '+repaymentMoney(entry.currency,minorMoney(entry.amount,entry.currency)??0n)+'？欠款將重新計算。'))return;
   expenseSaving=true;
   expenseMutation++;
   button.disabled=true;
@@ -1498,8 +1522,8 @@ async function removeRepayment(entry,button){
 function currentRepaymentNet(from,to,currency){
   return repaymentRows.reduce((sum,row)=>{
     if(row.currency!==currency)return sum;
-    if(row.paid_by===from&&row.paid_to===to)return sum+BigInt(row.amount);
-    if(row.paid_by===to&&row.paid_to===from)return sum-BigInt(row.amount);
+    if(row.paid_by===from&&row.paid_to===to)return sum+(minorMoney(row.amount,currency)??0n);
+    if(row.paid_by===to&&row.paid_to===from)return sum-(minorMoney(row.amount,currency)??0n);
     return sum;
   },0n);
 }
@@ -1510,7 +1534,10 @@ function openRepayment(debt,currency){
   repaymentDraft={id:crypto.randomUUID(),from:debt.from,to:debt.to,currency,
     expectedNet:currentRepaymentNet(debt.from,debt.to,currency),due};
   const input=repaymentForm.elements.namedItem('amount');
-  input.max=String(due>999999999n?999999999n:due);
+  const limit=minorMoney(999999999,currency);
+  input.min=input.step=currency==='TWD'?'0.01':'1';
+  input.inputMode=currency==='TWD'?'decimal':'numeric';
+  input.max=decimalMoney(due>limit?limit:due,currency);
   input.value=input.max;
   document.querySelector('#repayment-description').textContent=debt.from+' 還給 '+debt.to+' · 剩餘 '+repaymentMoney(currency,due);
   repaymentError.textContent='';
@@ -1524,15 +1551,15 @@ repaymentForm.onsubmit=async event=>{
   const user=member?.id;
   if(!user||expenseSaving||!repaymentDraft||!repaymentForm.reportValidity())return;
   const {id,from,to,currency,expectedNet,due}=repaymentDraft;
-  const amount=Number(repaymentForm.elements.namedItem('amount').value);
-  if(!Number.isSafeInteger(amount)||amount<1||BigInt(amount)>due)return;
+  const amount=minorMoney(repaymentForm.elements.namedItem('amount').value,currency);
+  if(amount===null||amount<1n||amount>due)return;
   expenseSaving=true;
   expenseMutation++;
   repaymentSubmit.disabled=true;
   repaymentError.textContent='';
   try{
     const {data,error}=await api.rpc('hokkaido_record_repayment',{
-      p_id:id,p_from:from,p_to:to,p_currency:currency,p_amount:amount,p_expected_net:String(expectedNet)
+      p_id:id,p_from:from,p_to:to,p_currency:currency,p_amount:decimalMoney(amount,currency),p_expected_net:decimalMoney(expectedNet,currency)
     });
     if(member?.id!==user)return;
     const saved=Array.isArray(data)?data[0]:data;
@@ -1630,7 +1657,7 @@ async function removeExpense(expense,button){
 
 const expenseRoster=['芳語','柏維','威穎','琪婕'];
 
-function renderExpenseOptions(target,group,names,previous){
+function renderExpenseOptions(target,group,names,previous,currency){
   const saved=new Map(previous);
   target.replaceChildren();
   for(const name of names){
@@ -1642,14 +1669,14 @@ function renderExpenseOptions(target,group,names,previous){
     checkbox.checked=saved.has(name);
     const amount=el('input','');
     amount.type='number';
-    amount.inputMode='numeric';
-    amount.min='1';
+    amount.inputMode=currency==='TWD'?'decimal':'numeric';
+    amount.step=currency==='TWD'?'0.01':'1';
+    amount.min=group==='shares'?'0':amount.step;
     amount.max='999999999';
-    amount.step='1';
     amount.dataset.person=name;
     amount.dataset.group=group;
     amount.setAttribute('aria-label',name+(group==='payments'?'實付金額':'分攤金額'));
-    amount.value=saved.get(name)??'';
+    amount.value=saved.has(name)?decimalMoney(saved.get(name),currency):'';
     const update=()=>{
       amount.hidden=amount.disabled=!checkbox.checked;
       amount.required=checkbox.checked;
@@ -1664,15 +1691,33 @@ function renderExpenseOptions(target,group,names,previous){
   }
 }
 
-function enteredExpenseAmounts(group){
-  return [...expenseForm.querySelectorAll('[data-group="'+group+'"]:enabled')]
-    .map(input=>[input.dataset.person,Number(input.value)]);
+function selectedExpenseInputs(group){
+  return [...expenseForm.querySelectorAll('[data-group="'+group+'"]:enabled')];
+}
+
+function enteredExpenseAmounts(group,currency){
+  return selectedExpenseInputs(group).map(input=>[input.dataset.person,minorMoney(input.value,currency)]);
 }
 
 function updateExpenseBalance(){
-  const paid=expenseSum(enteredExpenseAmounts('payments').filter(([,v])=>Number.isSafeInteger(v)&&v>0));
-  const shared=expenseSum(enteredExpenseAmounts('shares').filter(([,v])=>Number.isSafeInteger(v)&&v>0));
-  const money=value=>expenseNumber.format(value);
+  const currency=expenseForm.elements.namedItem('currency').value;
+  const step=currency==='TWD'?'0.01':'1';
+  for(const input of expenseForm.querySelectorAll('[data-group]')){
+    input.step=step;
+    input.inputMode=currency==='TWD'?'decimal':'numeric';
+    input.min=input.dataset.group==='shares'?'0':step;
+    input.readOnly=expenseEven.checked&&input.dataset.group==='shares';
+  }
+  const payments=enteredExpenseAmounts('payments',currency);
+  const valid=payments.length>0&&payments.every(([,amount])=>amount!==null&&amount>0n);
+  const paid=expenseSum(payments.filter(([,amount])=>amount!==null));
+  if(expenseEven.checked){
+    const inputs=selectedExpenseInputs('shares');
+    const shares=equalExpenseAmounts(paid,inputs.length);
+    for(const [index,input] of inputs.entries())input.value=valid?decimalMoney(shares[index],currency):'';
+  }
+  const shared=expenseSum(enteredExpenseAmounts('shares',currency).filter(([,amount])=>amount!==null));
+  const money=value=>repaymentMoney(currency,value);
   const extra=paid>shared?' · 待分攤 '+money(paid-shared):shared>paid?' · 超出 '+money(shared-paid):'';
   document.querySelector('#expense-balance').textContent='實付 '+money(paid)+' · 已分攤 '+money(shared)+extra;
 }
@@ -1695,14 +1740,15 @@ function openExpense(expense){
   }
   const existing=expense?expenseLines(expense):{payments:[],shares:[]};
   const roster=[...new Set([...expenseRoster,...existing.payments.map(([name])=>name),...existing.shares.map(([name])=>name)])];
-  renderExpenseOptions(payOptions,'payments',roster,existing.payments);
-  renderExpenseOptions(shareOptions,'shares',roster,existing.shares.filter(([,value])=>value>0));
+  renderExpenseOptions(payOptions,'payments',roster,existing.payments,values.currency);
+  renderExpenseOptions(shareOptions,'shares',roster,existing.shares,values.currency);
   updateExpenseBalance();
   expenseSubmit.disabled=false;
   expenseEditor.showModal();
 }
 
 expenseForm.oninput=updateExpenseBalance;
+expenseEven.onchange=updateExpenseBalance;
 expenseAdd.onclick=()=>openExpense(null);
 document.querySelector('#expense-cancel').onclick=()=>expenseEditor.close();
 expenseForm.onsubmit=async event=>{
@@ -1711,11 +1757,16 @@ expenseForm.onsubmit=async event=>{
   if(!user||expenseSaving||expenseSubmit.disabled||!expenseForm.reportValidity())return;
   const values=Object.fromEntries(new FormData(expenseForm));
   values.item=values.item.trim();
-  const payments=enteredExpenseAmounts('payments');
-  const shares=enteredExpenseAmounts('shares');
+  updateExpenseBalance();
+  const payments=enteredExpenseAmounts('payments',values.currency);
+  const shares=enteredExpenseAmounts('shares',values.currency);
+  if(payments.some(([,amount])=>amount===null||amount<1n)||shares.some(([,amount])=>amount===null)){
+    expenseError.textContent='請確認每位勾選旅伴的金額。';
+    return;
+  }
   const paid=expenseSum(payments);
   const shared=expenseSum(shares);
-  if(!values.item||paid<1n||paid>999999999n||shares.length>30){
+  if(!values.item||paid<1n||paid>minorMoney(999999999,values.currency)||shares.length>30){
     expenseError.textContent='請填支出項目和付款金額，分攤人最多 30 位。';
     return;
   }
@@ -1724,10 +1775,11 @@ expenseForm.onsubmit=async event=>{
     return;
   }
   values.payer=payments[0][0];
-  values.amount=Number(paid);
+  const encode=lines=>Object.fromEntries(lines.map(([name,value])=>[name,Number(decimalMoney(value,values.currency))]));
+  values.amount=decimalMoney(paid,values.currency);
   values.participants=shares.map(([name])=>name);
-  values.payments=Object.fromEntries(payments);
-  values.shares=Object.fromEntries(shares);
+  values.payments=encode(payments);
+  values.shares=encode(shares);
   expenseSaving=true;
   expenseMutation++;
   expenseSubmit.disabled=true;
