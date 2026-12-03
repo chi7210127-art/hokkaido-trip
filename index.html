@@ -1152,9 +1152,11 @@ productLookupButton.onclick=async()=>{
       if(input.value)filled++;
     }
     showOfficialClothingPreview();
-    const unavailable=[tw&&!taiwan?'台灣商品頁':'',jp&&!japan?'日本商品頁':''].filter(Boolean);
+    const unavailable=[data.hasTaiwanLink&&!taiwan?'台灣商品頁':'',data.hasJapanLink&&!japan?'日本商品頁':''].filter(Boolean);
+    const snapshot=japan?.checkedOn?' 日本資料是 '+japan.checkedOn+' 查到的官網資料，購買前可點商品頁確認。':'';
     productLookupStatus.textContent=(filled?'已帶入 '+filled+' 個欄位，可以修改後儲存。':'沒有可新增的欄位。')+
-      (unavailable.length?' '+unavailable.join('、')+'的資料無法確認，可手動填寫。':'');
+      (unavailable.length?' '+unavailable.join('、')+'的資料無法確認，可手動填寫。':'')+
+      (!data.hasTaiwanLink&&!data.hasJapanLink?' 請貼 GU 或 UNIQLO 官方商品明細網址。':'')+snapshot;
   }catch{
     if(request===productLookupRequest&&clothingEditor.open)productLookupStatus.textContent='暫時讀不到官網資料，可手動填寫。';
   }finally{
