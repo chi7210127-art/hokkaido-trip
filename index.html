@@ -1742,6 +1742,10 @@ function wishLink(label,url){
   return link;
 }
 
+const mujiWishPhotos = {
+  '4550723244558': 'https://www.muji.com/public/media/img/item/4550723244558_02_org.jpg?im=Resize%2Ctype%3Ddownsize%2Cwidth%3D3840',
+  '4550584085734': 'https://www.muji.com/public/media/img/item/4550584085734_org.jpg'
+};
 function renderWishes(){
   wishList.replaceChildren();
   const kind=document.querySelector('#wish-filter').value;
@@ -1763,10 +1767,12 @@ function renderWishes(){
     const category=wish.kind==='eat'?'想吃':'想買';
     const doneLabel=wish.kind==='eat'?'已吃':'已買';
     card.append(el('h3',wish.name));
-    if(photoPattern.test(wish.photo||'')){
+    const mujiCode=wish.note?.match(/https:\/\/www\.muji\.com\/jp\/ja\/store\/cmdty\/detail\/(\d{13})(?!\d)/)?.[1];
+    const photo=photoPattern.test(wish.photo||'')?wish.photo:mujiWishPhotos[mujiCode];
+    if(photo){
       const image=el('img','');
       image.className='wish-photo';
-      image.src=wish.photo;
+      image.src=photo;
       image.alt=wish.name+'的照片';
       image.loading='lazy';
       image.decoding='async';
@@ -1774,10 +1780,11 @@ function renderWishes(){
       thumbnail.type='button';
       thumbnail.className='wish-photo-thumb';
       thumbnail.setAttribute('aria-label','放大'+wish.name+'的照片');
+      image.onerror=()=>{thumbnail.hidden=true;};
       thumbnail.append(image);
       thumbnail.onclick=()=>{
         const fullImage=document.querySelector('#wish-photo-large');
-        fullImage.src=wish.photo;
+        fullImage.src=photo;
         fullImage.alt=image.alt;
         document.querySelector('#wish-photo-dialog').showModal();
       };
