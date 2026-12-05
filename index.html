@@ -195,9 +195,17 @@ nav button:not([aria-pressed="true"]):hover,
   .view-switch { gap: 6px; }
   .view-switch button { padding-inline: 11px; }
 }
+#packing-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.packing-card{border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0;background:var(--paper)}
+.packing-card legend{font-size:1.15rem;font-weight:700;color:var(--ink)}
+.packing-card h4{margin:12px 0 4px}
+.packing-card label{display:flex;align-items:center;gap:9px;margin:0;padding:5px 0}
+.packing-card input{width:1.12em;height:1.12em;accent-color:var(--green);flex:none}
+.packing-card p{margin:2px 0 8px;color:var(--muted);font-size:.9rem}
+@media(max-width:620px){#packing-groups{grid-template-columns:1fr}}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
-<main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button><button type="button" id="show-hotel" aria-controls="hotel-view" aria-pressed="false">住宿資訊</button><button type="button" id="show-wishes" aria-controls="wish-view" aria-pressed="false">想吃・想買</button><button type="button" id="show-clothing" aria-controls="clothing-view" aria-pressed="false">GU・UNIQLO</button><button type="button" id="show-tax-refund" aria-controls="tax-refund-view" aria-pressed="false">日本退稅</button><button type="button" id="show-expenses" aria-controls="expense-view" aria-pressed="false">記帳</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
+<main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-packing" aria-controls="packing-view" aria-pressed="false">行李清單</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button><button type="button" id="show-hotel" aria-controls="hotel-view" aria-pressed="false">住宿資訊</button><button type="button" id="show-wishes" aria-controls="wish-view" aria-pressed="false">想吃・想買</button><button type="button" id="show-clothing" aria-controls="clothing-view" aria-pressed="false">GU・UNIQLO</button><button type="button" id="show-tax-refund" aria-controls="tax-refund-view" aria-pressed="false">日本退稅</button><button type="button" id="show-expenses" aria-controls="expense-view" aria-pressed="false">記帳</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
 </div><section class="panel trip" id="preparation-view" aria-labelledby="trip-heading" hidden>
 <h2 id="trip-heading">航班與出發準備</h2>
 <div class="flights">
@@ -307,6 +315,10 @@ nav button:not([aria-pressed="true"]):hover,
   </details>
   <p><a target="_blank" rel="noopener noreferrer" href="https://www.instagram.com/p/DgfSz0jEwbS/">原貼文｜日本失心瘋俱樂部（10 張圖卡）</a></p>
   <p><a target="_blank" rel="noopener noreferrer" href="https://www.customs.go.jp/kaigairyoko/taxrefund.htm">日本海關｜旅客退稅官方說明</a></p>
+</section><section id="packing-view" class="panel" aria-labelledby="packing-title" hidden>
+  <h2 id="packing-title">我的行李清單</h2>
+  <p id="packing-status" role="status"></p>
+  <div id="packing-groups"></div>
 </section></main>
 <dialog id="clothing-editor" aria-labelledby="clothing-form-title">
 <form id="clothing-form">
@@ -605,6 +617,7 @@ function showAccess(){
   document.querySelector('#logout').hidden=!wishMember;
   document.querySelector('#history-button').disabled=!member;
   document.querySelector('#refresh').disabled=!api;
+  if(!document.querySelector('#packing-view').hidden&&packingOwner!==(wishMember?.id??null))void loadPacking();
 }
 
 async function refresh(){
@@ -920,6 +933,7 @@ document.querySelector('#copy-form').onsubmit=async event=>{
 const tripViews=[
   ['#show-itinerary','#itinerary-view'],
   ['#show-preparation','#preparation-view'],
+  ['#show-packing','#packing-view'],
   ['#show-hotel','#hotel-view'],
   ['#show-wishes','#wish-view'],
   ['#show-clothing','#clothing-view'],
@@ -933,6 +947,7 @@ for(const [toggle] of tripViews){
       view.hidden=!isActive;
       button.setAttribute('aria-pressed',String(isActive));
     }
+    if(toggle.id==='show-packing')void loadPacking();
     if(toggle.id==='show-wishes')void loadWishes();
     if(toggle.id==='show-clothing')void loadClothing();
     if(toggle.id==='show-preparation')void loadSharedPrep();
@@ -943,6 +958,92 @@ for(const [toggle] of tripViews){
   };
 }
 
+
+const packingSections=[
+  ['滑雪用',[
+    ['自備',[
+      ['ski-base-top','排汗／速乾上衣'],['ski-base-bottom','排汗／速乾內搭褲'],
+      ['ski-mid','保暖中層'],['ski-gloves','防水手套'],['ski-socks','滑雪長襪'],
+      ['ski-face','護臉／脖圍'],['ski-beanie','保暖毛帽']
+    ]],
+    ['租借或自備',[
+      ['ski-helmet','安全帽'],['ski-goggles','雪鏡'],['ski-jacket','雪衣'],['ski-pants','雪褲'],
+      ['ski-boots','滑雪鞋'],['ski-board','雪板／雙板'],['ski-bindings','固定器'],
+      ['ski-knees','護膝'],['ski-hips','護臀']
+    ]]
+  ]],
+  ['旅行用',[
+    ['衣物',[
+      ['travel-bras','內衣'],['travel-underwear','內褲'],['travel-socks','日常襪子'],
+      ['travel-tops','上衣'],['travel-pants','褲子'],['travel-base','發熱衣／保暖內搭'],
+      ['travel-coat','保暖外套'],['travel-pajamas','睡衣'],['travel-boots','防滑保暖鞋'],
+      ['travel-accessories','毛帽、手套、圍巾']
+    ]],
+    ['證件與日用品',[
+      ['travel-passport','護照'],['travel-tickets','機票與住宿確認資料'],
+      ['travel-money','日幣／信用卡'],['travel-charger','充電器、充電線、行動電源'],
+      ['travel-esim','上網 SIM／eSIM'],['travel-toiletries','盥洗保養用品'],
+      ['travel-meds','個人常用藥'],['travel-laundry','髒衣袋']
+    ]]
+  ]]
+];
+let packingOwner=null, packingLoad=0;
+async function loadPacking(){
+  const userId=wishMember?.id??null;
+  packingOwner=userId;
+  const request=++packingLoad;
+  const status=document.querySelector('#packing-status');
+  const groups=document.querySelector('#packing-groups');
+  groups.replaceChildren();
+  status.textContent=userId?'正在讀取個人清單…':'登入旅伴帳號後可勾選並同步自己的清單。';
+  const checked=new Set();
+  if(userId){
+    const {data,error}=await api.from('hokkaido_packing_checks').select('item_key').eq('user_id',userId).eq('packed',true);
+    if(request!==packingLoad||wishMember?.id!==userId)return;
+    if(error){status.textContent='無法讀取清單，請重新開啟此頁籤再試。';return;}
+    for(const row of data)checked.add(row.item_key);
+    status.textContent='只顯示你的勾選進度。';
+  }
+  for(const [title,sections] of packingSections){
+    const card=el('fieldset','');
+    card.className='packing-card';
+    const progress=el('p','');
+    const tally=()=>{
+      const boxes=card.querySelectorAll('input');
+      progress.textContent='已確認 '+card.querySelectorAll('input:checked').length+'／'+boxes.length+' 項';
+    };
+    card.append(el('legend',title),progress);
+    for(const [heading,entries] of sections){
+      card.append(el('h4',heading));
+      for(const [key,name] of entries){
+        const label=el('label','');
+        const box=el('input','');
+        box.type='checkbox';
+        box.checked=checked.has(key);
+        box.disabled=!userId;
+        label.append(box,name);
+        card.append(label);
+        box.onchange=async()=>{
+          if(wishMember?.id!==userId||request!==packingLoad)return;
+          const packed=box.checked;
+          box.disabled=true;
+          try{
+            const {error}=await api.from('hokkaido_packing_checks').upsert({
+              user_id:userId,item_key:key,packed
+            },{onConflict:'user_id,item_key'});
+            if(request!==packingLoad||wishMember?.id!==userId)return;
+            if(error){box.checked=!packed;status.textContent='儲存失敗，請再勾一次。';}
+            else status.textContent='已儲存你的勾選進度。';
+          }finally{
+            if(request===packingLoad&&wishMember?.id===userId){box.disabled=false;tally();}
+          }
+        };
+      }
+    }
+    groups.append(card);
+    tally();
+  }
+}
 
 const tripFxRate=document.querySelector('#trip-fx-rate');
 const tripFxStatus=document.querySelector('#trip-fx-status');
