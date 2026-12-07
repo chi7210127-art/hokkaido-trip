@@ -215,6 +215,9 @@ nav button:not([aria-pressed="true"]):hover,
 .route-endpoint:nth-child(2) b{background:#285780;color:white}
 .route-caption{grid-column:2;grid-row:1 / span 2;align-self:center;font-size:.8rem;white-space:nowrap}
 @media(max-width:390px){.route-caption{grid-column:1;grid-row:auto;margin-left:1.85rem}}
+#ledger-activity-list{max-height:50dvh;overflow:auto;padding-inline-start:1.4rem}
+#ledger-activity-list li{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#ledger-activity-list time{display:block;color:var(--muted);font-size:.85rem}
 </style></head><body>
 <header><div class="eyebrow">HOKKAIDO · WINTER 2026</div><h1>北海道冬日行程</h1><p>12/09（三）～12/14（一）｜札幌・小樽・美瑛・富良野</p></header>
 <main><section class="sync-bar" aria-label="行程同步"><p id="sync-status" role="status">連線中…</p><button class="soft" id="login-button">旅伴登入</button><details class="sync-menu" id="sync-menu"><summary aria-label="更多行程選項">⋯</summary><div class="sync-popover"><p id="sync-version"></p><button id="refresh">更新行程</button><button id="history-button">修改紀錄</button><button id="logout" hidden>登出</button></div></details></section><div class="view-switch" role="group" aria-label="頁面切換"><button type="button" id="show-itinerary" aria-controls="itinerary-view" aria-pressed="true">每日行程</button><button type="button" id="show-packing" aria-controls="packing-view" aria-pressed="false">行李清單</button><button type="button" id="show-preparation" aria-controls="preparation-view" aria-pressed="false">出發準備</button><button type="button" id="show-hotel" aria-controls="hotel-view" aria-pressed="false">住宿資訊</button><button type="button" id="show-wishes" aria-controls="wish-view" aria-pressed="false">想吃・想買</button><button type="button" id="show-clothing" aria-controls="clothing-view" aria-pressed="false">GU・UNIQLO</button><button type="button" id="show-tax-refund" aria-controls="tax-refund-view" aria-pressed="false">日本退稅</button><button type="button" id="show-expenses" aria-controls="expense-view" aria-pressed="false">記帳</button></div><div id="itinerary-view"><nav id="dates" aria-label="行程日期"></nav><section class="panel" aria-labelledby="day-title"><div class="heading"><div><p id="day-date"></p><h2 id="day-title"></h2></div><button class="primary" id="add">＋ 新增行程</button></div><div id="day-links" class="actions"></div><div id="timeline"></div></section>
@@ -246,6 +249,13 @@ nav button:not([aria-pressed="true"]):hover,
   <div class="heading"><h2 id="expense-heading">記帳</h2><button class="primary" id="expense-add" type="button" hidden>＋ 新增支出</button></div>
   <p id="expense-status" role="status"></p>
   <div id="expense-content" hidden>
+    <button class="soft" id="ledger-activity-open" type="button">帳目操作紀錄</button>
+    <dialog id="ledger-activity-dialog" aria-labelledby="ledger-activity-title">
+      <h3 id="ledger-activity-title">帳目操作紀錄</h3>
+      <p id="ledger-activity-status" role="status"></p>
+      <ol id="ledger-activity-list"></ol>
+      <form method="dialog"><button class="soft">關閉</button></form>
+    </dialog>
     <dl class="expense-totals"><div><dt>已付總額 · 日幣</dt><dd id="expense-jpy"></dd></div><div><dt>已付總額 · 台幣</dt><dd id="expense-twd"></dd></div></dl>
     <section class="ledger-section" aria-labelledby="expense-summary-heading">
       <h3 id="expense-summary-heading">旅伴帳目</h3>
@@ -2608,6 +2618,35 @@ async function readLedgerRows(table){
   }
 }
 
+
+const ledgerActivityDialog=document.querySelector('#ledger-activity-dialog');
+const ledgerActivityList=document.querySelector('#ledger-activity-list');
+const ledgerActivityStatus=document.querySelector('#ledger-activity-status');
+const ledgerActivityTime=new Intl.DateTimeFormat('zh-TW',{
+  timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+});
+let ledgerActivityRequest=0;
+document.querySelector('#ledger-activity-open').onclick=async()=>{
+  const user=(member??contributor)?.id;
+  if(!user)return;
+  const request=++ledgerActivityRequest;
+  ledgerActivityList.replaceChildren();
+  ledgerActivityStatus.textContent='讀取中…';
+  ledgerActivityDialog.showModal();
+  const {data,error}=await api.from('hokkaido_ledger_activity')
+    .select('changed_at,actor,kind,action,label').order('id',{ascending:false}).limit(50);
+  if(request!==ledgerActivityRequest||!ledgerActivityDialog.open||(member??contributor)?.id!==user)return;
+  if(error){ledgerActivityStatus.textContent='讀取失敗，請關閉後重新開啟。';return;}
+  ledgerActivityStatus.textContent=data.length?'最近 '+data.length+' 筆 · 台灣時間':'目前沒有帳目操作紀錄。';
+  const verbs={add:'新增',edit:'修改',remove:'移除',restore:'還原'};
+  for(const row of data){
+    const item=el('li','');
+    const time=el('time',ledgerActivityTime.format(new Date(row.changed_at)));
+    time.dateTime=row.changed_at;
+    item.append(el('strong',row.actor), ' '+verbs[row.action]+'了'+(row.kind==='expense'?'支出':'還款')+'「'+row.label+'」',time);
+    ledgerActivityList.append(item);
+  }
+};
 async function loadExpenses(){
   const user=(member??contributor)?.id;
   expenseAdd.hidden=!user;
@@ -2618,6 +2657,8 @@ async function loadExpenses(){
     repaymentsReady=false;
     renderExpenses();
     expenseStatus.textContent='請用有記帳權限的旅伴帳號登入。';
+    if(ledgerActivityDialog.open)ledgerActivityDialog.close();
+    ledgerActivityList.replaceChildren();
     if(expenseEditor.open)expenseEditor.close();
     if(repaymentEditor.open)repaymentEditor.close();
     return;
