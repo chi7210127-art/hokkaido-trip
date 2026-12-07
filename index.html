@@ -397,6 +397,7 @@ nav button:not([aria-pressed="true"]):hover,
   <label>日期<input name="expense_date" type="date" required></label>
   <label>支出項目<input name="item" maxlength="120" placeholder="例如 晚餐、車票" required></label>
   <label>幣別<select name="currency"><option value="JPY">日幣 JPY</option><option value="TWD">台幣 TWD</option></select></label>
+  <div id="expense-fee-row" hidden><label class="expense-even"><input id="expense-fee" type="checkbox"> 海外手續費 1.5%</label></div>
   <fieldset class="expense-split"><legend>誰先付</legend><div id="expense-payer-options"></div></fieldset>
   <fieldset class="expense-split"><legend>幫誰付／應分攤金額</legend><label class="expense-even"><input id="expense-even" type="checkbox"> 平均分攤</label><div id="expense-participant-options"></div><small>勾選要分攤的人，包含也要分攤的付款人。平均分攤會自動帶入金額。</small></fieldset>
   <p id="expense-balance" role="status"></p>
@@ -2166,6 +2167,8 @@ const expenseError=document.querySelector('#expense-error');
 const expenseGrid=document.querySelector('#expense-content');
 const expenseSubmit=expenseForm.querySelector('[type=submit]');
 const expenseEven=document.querySelector('#expense-even');
+const expenseFee=document.querySelector('#expense-fee');
+const expenseFeeRow=document.querySelector('#expense-fee-row');
 const expenseNumber=new Intl.NumberFormat('zh-TW');
 let expenseRows=[],expenseEditing=null,expenseLoading=false,expenseSaving=false,expenseMutation=0;
 let repaymentRows=[],repaymentsReady=false,repaymentDraft=null;
@@ -2478,6 +2481,10 @@ function renderExpenseDetails(list,rows){
       card.append(el('h3',expense.item),el('p',expense.expense_date),el('strong',money(paid)),mine,
         el('p','全部實付 · '+describe(payments)),
         el('p',shares.length?'全部分攤 · '+describe(shares):'未填分攤金額'));
+      if(expense.overseas_fee){
+        const original=minorMoney(expense.overseas_fee.amount);
+        if(original!==null)card.append(el('p','原始金額 '+money(original)+' · 海外手續費 '+money(paid-original)));
+      }
       if(remaining>0n&&(expense.payments!=null||shares.length))card.append(el('p','待分攤 '+money(remaining)));
       if(actions.childElementCount)card.append(actions);
       group.append(card);
@@ -2778,8 +2785,28 @@ function enteredExpenseAmounts(group){
   return selectedExpenseInputs(group).map(input=>[input.dataset.person,minorMoney(input.value)]);
 }
 
+function overseasFeeAmount(paid){
+  // Ledger amounts are in hundredths of a yen. Round the fee to whole yen.
+  return ((paid*3n+10000n)/20000n)*100n;
+}
+
+function addExpenseFee(lines,paid,fee){
+  if(paid===0n||fee===0n)return lines;
+  let amountSoFar=0n;
+  let feeSoFar=0n;
+  return lines.map(([name,amount])=>{
+    amountSoFar+=amount;
+    const nextFee=(fee*amountSoFar+paid/2n)/paid;
+    const adjusted=amount+nextFee-feeSoFar;
+    feeSoFar=nextFee;
+    return [name,adjusted];
+  });
+}
+
 function updateExpenseBalance(){
   const currency=expenseForm.elements.namedItem('currency').value;
+  expenseFeeRow.hidden=currency!=='JPY';
+  expenseFee.disabled=expenseFeeRow.hidden;
   const step='0.01';
   for(const input of expenseForm.querySelectorAll('[data-group]')){
     input.step=step;
@@ -2798,7 +2825,9 @@ function updateExpenseBalance(){
   const shared=expenseSum(enteredExpenseAmounts('shares').filter(([,amount])=>amount!==null));
   const money=value=>repaymentMoney(currency,value);
   const extra=paid>shared?' · 待分攤 '+money(paid-shared):shared>paid?' · 超出 '+money(shared-paid):'';
-  document.querySelector('#expense-balance').textContent='實付 '+money(paid)+' · 已分攤 '+money(shared)+extra;
+  const fee=!expenseFee.disabled&&expenseFee.checked?overseasFeeAmount(paid):0n;
+  const feeText=!expenseFee.disabled&&expenseFee.checked?' · 手續費 '+money(fee)+' · 含手續費 '+money(paid+fee):'';
+  document.querySelector('#expense-balance').textContent='原始實付 '+money(paid)+' · 原始分攤 '+money(shared)+extra+feeText;
 }
 
 function openExpense(expense){
@@ -2817,7 +2846,8 @@ function openExpense(expense){
   for(const name of ['expense_date','item','currency']){
     expenseForm.elements.namedItem(name).value=values[name]??'';
   }
-  const existing=expense?expenseLines(expense):{payments:[],shares:[]};
+  expenseFee.checked=expense?.currency==='JPY'&&expense.overseas_fee!=null;
+  const existing=expense?expenseLines(expenseFee.checked?{...expense,...expense.overseas_fee}:expense):{payments:[],shares:[]};
   const roster=[...new Set([...expenseRoster,...existing.payments.map(([name])=>name),...existing.shares.map(([name])=>name)])];
   renderExpenseOptions(payOptions,'payments',roster,existing.payments);
   renderExpenseOptions(shareOptions,'shares',roster,existing.shares);
@@ -2855,10 +2885,25 @@ expenseForm.onsubmit=async event=>{
   }
   values.payer=payments[0][0];
   const encode=lines=>Object.fromEntries(lines.map(([name,value])=>[name,Number(decimalMoney(value))]));
-  values.amount=decimalMoney(paid);
+  const includeFee=values.currency==='JPY'&&expenseFee.checked;
+  const fee=includeFee?overseasFeeAmount(paid):0n;
+  const total=paid+fee;
+  if(total>minorMoney(999999999)){
+    expenseError.textContent='含手續費的金額超過上限。';
+    return;
+  }
+  values.amount=decimalMoney(total);
   values.participants=shares.map(([name])=>name);
-  values.payments=encode(payments);
-  values.shares=encode(shares);
+  values.payments=encode(addExpenseFee(payments,paid,fee));
+  const equalShares=expenseEven.checked?equalExpenseAmounts(total,shares.length):[];
+  values.shares=encode(expenseEven.checked
+    ?shares.map(([name],index)=>[name,equalShares[index]])
+    :addExpenseFee(shares,paid,fee));
+  if(includeFee){
+    values.overseas_fee={amount:decimalMoney(paid),payments:encode(payments),shares:encode(shares)};
+  }else if(expenseEditing&&expenseRows.find(row=>row.id===expenseEditing)?.overseas_fee!=null){
+    values.overseas_fee=null;
+  }
   expenseSaving=true;
   expenseMutation++;
   expenseSubmit.disabled=true;
