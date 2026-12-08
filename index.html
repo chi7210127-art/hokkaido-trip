@@ -2413,12 +2413,15 @@ function renderDailyExpenses(rows){
     const totals=['JPY','TWD'].filter(currency=>all[currency]>0n).map(currency=>repaymentMoney(currency,all[currency]));
     group.append(el('summary',[date,entries.length+' 筆',...totals].join(' · ')));
     for(const expense of entries){
-      const {payments}=expenseLines(expense);
+      const {payments,shares}=expenseLines(expense);
       const money=value=>repaymentMoney(expense.currency,value);
       const card=el('article','');
       card.className='expense-card';
       card.append(el('h3',expense.item),el('strong',money(expenseSum(payments))),
-        el('p','先付 · '+payments.map(([person,value])=>person+' '+money(value)).join('、')));
+        el('p','先付 · '+payments.map(([person,value])=>person+' '+money(value)).join('、')),
+        el('p',shares.length?'應分攤 · '+shares.map(([person,value])=>person+' '+money(value)).join('、'):'尚未指定分攤人'));
+      const remaining=expenseSum(payments)-expenseSum(shares);
+      if(remaining>0n)card.append(el('p','未分攤 · '+money(remaining)));
       group.append(card);
     }
     list.append(group);
@@ -2426,15 +2429,25 @@ function renderDailyExpenses(rows){
 }
 
 function expenseCsv(rows){
-  const records=[['日期','支出項目','幣別','原始金額','海外手續費','實付總額','付款明細','分攤明細','未分攤金額']];
-  for(const [date,entries] of expensesByDate(rows)){
+  const days=expensesByDate(rows);
+  const people=new Set(expenseRoster);
+  for(const entries of days.values()){
+    for(const expense of entries){
+      for(const [person] of expenseLines(expense).shares)people.add(person);
+    }
+  }
+  const sharePeople=[...people];
+  const records=[['日期','支出項目','幣別','原始金額','海外手續費','實付總額','付款明細','分攤明細','未分攤金額',...sharePeople.map(person=>person+' 應分攤')]];
+  for(const [date,entries] of days){
     for(const expense of entries){
       const {payments,shares}=expenseLines(expense);
       const paid=expenseSum(payments);
       const original=minorMoney(expense.overseas_fee?.amount)??paid;
       const describe=lines=>lines.map(([person,amount])=>person+' '+decimalMoney(amount)).join('、');
+      const sharesByPerson=new Map(shares);
       records.push([date,expense.item,expense.currency,decimalMoney(original),decimalMoney(paid-original),
-        decimalMoney(paid),describe(payments),describe(shares),decimalMoney(paid-expenseSum(shares))]);
+        decimalMoney(paid),describe(payments),describe(shares),decimalMoney(paid-expenseSum(shares)),
+        ...sharePeople.map(person=>sharesByPerson.has(person)?decimalMoney(sharesByPerson.get(person)):'')]);
     }
   }
   const cell=value=>{
