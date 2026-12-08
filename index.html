@@ -259,6 +259,10 @@ nav button:not([aria-pressed="true"]):hover,
 <section class="panel" id="expense-view" aria-labelledby="expense-heading" hidden>
   <div class="heading"><h2 id="expense-heading">記帳</h2><button class="primary" id="expense-add" type="button" hidden>＋ 新增支出</button></div>
   <p id="expense-status" role="status"></p>
+    <section class="ledger-section" aria-labelledby="expense-daily-heading">
+      <div class="heading"><h3 id="expense-daily-heading">每日支出</h3><button class="soft" id="expense-csv" type="button" disabled>下載 CSV</button></div>
+      <div id="expense-daily"></div>
+    </section>
   <div id="expense-content" hidden>
     <button class="soft" id="ledger-activity-open" type="button">帳目操作紀錄</button>
     <dialog id="ledger-activity-dialog" aria-labelledby="ledger-activity-title">
@@ -268,10 +272,6 @@ nav button:not([aria-pressed="true"]):hover,
       <form method="dialog"><button class="soft">關閉</button></form>
     </dialog>
     <dl class="expense-totals"><div><dt>已付總額 · 日幣</dt><dd id="expense-jpy"></dd></div><div><dt>已付總額 · 台幣</dt><dd id="expense-twd"></dd></div></dl>
-    <section class="ledger-section" aria-labelledby="expense-daily-heading">
-      <div class="heading"><h3 id="expense-daily-heading">每日支出</h3><button class="soft" id="expense-csv" type="button" disabled>下載 CSV</button></div>
-      <div id="expense-daily"></div>
-    </section>
     <section class="ledger-section" aria-labelledby="expense-summary-heading">
       <h3 id="expense-summary-heading">旅伴帳目</h3>
       <p class="expense-summary-note">自己花費與應收、應付，依已分攤完成的支出計算。</p>
@@ -2397,7 +2397,7 @@ function renderDailyExpenses(rows){
   list.replaceChildren();
   const days=expensesByDate(rows);
   document.querySelector('#expense-csv').disabled=days.size===0;
-  if(!days.size)list.append(el('p','目前沒有支出。'));
+  if(!days.size)list.append(el('p',!(member??contributor)?'登入旅伴帳號後查看。':expenseGrid.hidden?'等候帳目載入。':'目前沒有支出。'));
   for(const [date,entries] of days){
     const group=el('details','');
     group.className='expense-person-group';
@@ -2439,7 +2439,7 @@ function expenseCsv(rows){
 }
 
 document.querySelector('#expense-csv').onclick=()=>{
-  if(!(member??contributor)||!expenseRows.length)return;
+  if(!(member??contributor)||expenseGrid.hidden||!expenseRows.length)return;
   const url=URL.createObjectURL(new Blob([expenseCsv(expenseRows)],{type:'text/csv;charset=utf-8'}));
   const link=el('a','');
   link.href=url;
@@ -2451,7 +2451,7 @@ document.querySelector('#expense-csv').onclick=()=>{
 };
 
 function renderExpenses(){
-  renderDailyExpenses(expenseRows);
+  renderDailyExpenses(expenseGrid.hidden?[]:expenseRows);
   const {all,people}=expenseTotals(expenseRows);
   const debts=expenseDebts(expenseRows,repaymentRows);
   document.querySelector('#expense-jpy').textContent=repaymentMoney('JPY',all.JPY);
