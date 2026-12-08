@@ -268,6 +268,10 @@ nav button:not([aria-pressed="true"]):hover,
       <form method="dialog"><button class="soft">關閉</button></form>
     </dialog>
     <dl class="expense-totals"><div><dt>已付總額 · 日幣</dt><dd id="expense-jpy"></dd></div><div><dt>已付總額 · 台幣</dt><dd id="expense-twd"></dd></div></dl>
+    <section class="ledger-section" aria-labelledby="expense-daily-heading">
+      <div class="heading"><h3 id="expense-daily-heading">每日支出</h3><button class="soft" id="expense-csv" type="button" disabled>下載 CSV</button></div>
+      <div id="expense-daily"></div>
+    </section>
     <section class="ledger-section" aria-labelledby="expense-summary-heading">
       <h3 id="expense-summary-heading">旅伴帳目</h3>
       <p class="expense-summary-note">自己花費與應收、應付，依已分攤完成的支出計算。</p>
@@ -2376,7 +2380,78 @@ function renderExpensePeople(target,paid,costs,transfers){
   }
 }
 
+function expensesByDate(rows){
+  const days=new Map();
+  const sorted=rows.filter(row=>row.archived!==true).sort((a,b)=>
+    b.expense_date.localeCompare(a.expense_date)||a.item.localeCompare(b.item,'zh-TW'));
+  for(const row of sorted){
+    if(!days.has(row.expense_date))days.set(row.expense_date,[]);
+    days.get(row.expense_date).push(row);
+  }
+  return days;
+}
+
+function renderDailyExpenses(rows){
+  const list=document.querySelector('#expense-daily');
+  const openDays=new Set([...list.querySelectorAll('details[open]')].map(group=>group.dataset.date));
+  list.replaceChildren();
+  const days=expensesByDate(rows);
+  document.querySelector('#expense-csv').disabled=days.size===0;
+  if(!days.size)list.append(el('p','目前沒有支出。'));
+  for(const [date,entries] of days){
+    const group=el('details','');
+    group.className='expense-person-group';
+    group.dataset.date=date;
+    group.open=openDays.has(date);
+    const {all}=expenseTotals(entries);
+    const totals=['JPY','TWD'].filter(currency=>all[currency]>0n).map(currency=>repaymentMoney(currency,all[currency]));
+    group.append(el('summary',[date,entries.length+' 筆',...totals].join(' · ')));
+    for(const expense of entries){
+      const {payments}=expenseLines(expense);
+      const money=value=>repaymentMoney(expense.currency,value);
+      const card=el('article','');
+      card.className='expense-card';
+      card.append(el('h3',expense.item),el('strong',money(expenseSum(payments))),
+        el('p','先付 · '+payments.map(([person,value])=>person+' '+money(value)).join('、')));
+      group.append(card);
+    }
+    list.append(group);
+  }
+}
+
+function expenseCsv(rows){
+  const records=[['日期','支出項目','幣別','原始金額','海外手續費','實付總額','付款明細','分攤明細','未分攤金額']];
+  for(const [date,entries] of expensesByDate(rows)){
+    for(const expense of entries){
+      const {payments,shares}=expenseLines(expense);
+      const paid=expenseSum(payments);
+      const original=minorMoney(expense.overseas_fee?.amount)??paid;
+      const describe=lines=>lines.map(([person,amount])=>person+' '+decimalMoney(amount)).join('、');
+      records.push([date,expense.item,expense.currency,decimalMoney(original),decimalMoney(paid-original),
+        decimalMoney(paid),describe(payments),describe(shares),decimalMoney(paid-expenseSum(shares))]);
+    }
+  }
+  const cell=value=>{
+    const safe=/^\s*[=+@-]/.test(value)&&!/^[-]?\d+(?:\.\d+)?$/.test(value)?"'"+value:value;
+    return '"'+safe.replaceAll('"','""')+'"';
+  };
+  return '\uFEFF'+records.map(record=>record.map(cell).join(',')).join('\r\n')+'\r\n';
+}
+
+document.querySelector('#expense-csv').onclick=()=>{
+  if(!(member??contributor)||!expenseRows.length)return;
+  const url=URL.createObjectURL(new Blob([expenseCsv(expenseRows)],{type:'text/csv;charset=utf-8'}));
+  const link=el('a','');
+  link.href=url;
+  link.download='北海道旅伴支出.csv';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
 function renderExpenses(){
+  renderDailyExpenses(expenseRows);
   const {all,people}=expenseTotals(expenseRows);
   const debts=expenseDebts(expenseRows,repaymentRows);
   document.querySelector('#expense-jpy').textContent=repaymentMoney('JPY',all.JPY);
