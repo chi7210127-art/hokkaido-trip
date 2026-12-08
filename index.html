@@ -2430,22 +2430,22 @@ function renderDailyExpenses(rows){
 
 function expensePlainText(rows){
   const blocks=[];
-  for(const [date,entries] of expensesByDate(rows)){
-    const {all}=expenseTotals(entries);
-    const totals=['JPY','TWD'].filter(currency=>all[currency]>0n).map(currency=>repaymentMoney(currency,all[currency]));
-    const lines=[date+'｜'+entries.length+' 筆｜'+totals.join('、')];
+  for(const [date,entries] of [...expensesByDate(rows)].reverse()){
+    const [,month,day]=date.split('-');
+    const lines=[Number(month)+'/'+Number(day)];
     for(const expense of entries){
       const {payments,shares}=expenseLines(expense);
-      const money=value=>repaymentMoney(expense.currency,value);
-      const describe=people=>people.map(([name,amount])=>name+' '+money(amount)).join('、');
+      const unit=expense.currency==='JPY'?'日':'台';
+      const money=amount=>decimalMoney(amount)+unit;
       const paid=expenseSum(payments);
-      lines.push('• '+expense.item+'｜'+money(paid));
-      lines.push('  先付：'+describe(payments));
-      lines.push('  應分攤：'+(shares.length?describe(shares):'尚未指定分攤人'));
-      const remaining=paid-expenseSum(shares);
-      if(remaining>0n)lines.push('  未分攤：'+money(remaining));
+      const divided=expenseSum(shares);
+      const equal=shares.length>1&&divided===paid&&shares.every(([,amount])=>amount===shares[0][1]);
+      const who=payments.map(([name,amount])=>name+'付'+(payments.length>1?' '+money(amount):'')).join('、');
+      lines.push(who+' '+expense.item+' '+money(paid)+(equal?'/'+shares.length:''));
+      if(shares.length)lines.push('  分攤 '+shares.map(([name,amount])=>name+' '+money(amount)).join('、'));
+      if(paid>divided&&shares.length)lines.push('  未分攤 '+money(paid-divided));
       const original=minorMoney(expense.overseas_fee?.amount);
-      if(original!==null)lines.push('  原始金額：'+money(original)+'，海外手續費：'+money(paid-original));
+      if(original!==null)lines.push('  原價 '+money(original)+'＋手續費 '+money(paid-original));
     }
     blocks.push(lines.join('\n'));
   }
