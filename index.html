@@ -260,7 +260,13 @@ nav button:not([aria-pressed="true"]):hover,
   <div class="heading"><h2 id="expense-heading">記帳</h2><button class="primary" id="expense-add" type="button" hidden>＋ 新增支出</button></div>
   <p id="expense-status" role="status"></p>
     <section class="ledger-section" aria-labelledby="expense-daily-heading">
-      <div class="heading"><h3 id="expense-daily-heading">每日支出</h3><button class="soft" id="expense-csv" type="button" disabled>下載 CSV</button></div>
+      <div class="heading"><h3 id="expense-daily-heading">每日支出</h3><button class="soft" id="expense-csv" type="button" disabled>複製 CSV</button></div>
+      <p id="expense-csv-status" role="status"></p>
+      <dialog id="expense-csv-dialog" aria-labelledby="expense-csv-title">
+        <form method="dialog"><h3 id="expense-csv-title">複製支出明細</h3>
+        <label>長按文字，選「全選」再選「複製」。<textarea id="expense-csv-text" rows="8" readonly></textarea></label>
+        <button class="soft">關閉</button></form>
+      </dialog>
       <div id="expense-daily"></div>
     </section>
   <div id="expense-content" hidden>
@@ -2438,16 +2444,22 @@ function expenseCsv(rows){
   return '\uFEFF'+records.map(record=>record.map(cell).join(',')).join('\r\n')+'\r\n';
 }
 
-document.querySelector('#expense-csv').onclick=()=>{
+const expenseCsvDialog=document.querySelector('#expense-csv-dialog');
+const expenseCsvText=document.querySelector('#expense-csv-text');
+document.querySelector('#expense-csv').onclick=async()=>{
   if(!(member??contributor)||expenseGrid.hidden||!expenseRows.length)return;
-  const url=URL.createObjectURL(new Blob([expenseCsv(expenseRows)],{type:'text/csv;charset=utf-8'}));
-  const link=el('a','');
-  link.href=url;
-  link.download='北海道旅伴支出.csv';
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const csv=expenseCsv(expenseRows).replace(/^\uFEFF/,'');
+  const status=document.querySelector('#expense-csv-status');
+  status.textContent='';
+  try{
+    await navigator.clipboard.writeText(csv);
+    status.textContent='已複製 CSV。';
+  }catch{
+    expenseCsvText.value=csv;
+    expenseCsvDialog.showModal();
+    expenseCsvText.focus();
+    expenseCsvText.setSelectionRange(0,csv.length);
+  }
 };
 
 function renderExpenses(){
