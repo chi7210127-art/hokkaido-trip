@@ -3015,5 +3015,10 @@ expenseForm.onsubmit=async event=>{
   void loadExpenses();
 };
 
-window.addEventListener('DOMContentLoaded',()=>void init());
+window.addEventListener('DOMContentLoaded',()=>{
+  if(new URLSearchParams(location.search).get('view')==='daily-expenses'){
+    document.querySelector('#show-expenses').click();
+  }
+  void init();
+});
 </script></body></html>
