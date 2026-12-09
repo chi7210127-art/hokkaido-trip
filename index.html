@@ -291,6 +291,12 @@ nav button:not([aria-pressed="true"]):hover,
       </details>
       <h4>原幣欠款明細</h4>
       <ul id="expense-debts" class="ledger-debts"></ul>
+      <details class="expense-person-group">
+        <summary>兩兩抵銷後的欠款</summary>
+        <textarea id="pair-debt-text" aria-label="兩兩抵銷後的欠款文字" rows="7" readonly></textarea>
+        <button type="button" class="soft" id="copy-pair-debts">複製欠款明細</button>
+        <span id="copy-pair-status" role="status"></span>
+      </details>
       <details class="expense-person-group trip-settlement">
         <summary>全用台幣還</summary>
         <div class="trip-settlement-header">
@@ -2487,6 +2493,31 @@ document.querySelector('#expense-csv').onclick=async()=>{
   }
 };
 
+const pairDebtText=document.querySelector('#pair-debt-text');
+const copyPairDebts=document.querySelector('#copy-pair-debts');
+const copyPairStatus=document.querySelector('#copy-pair-status');
+
+copyPairDebts.onclick=async()=>{
+  copyPairStatus.textContent='';
+  try{
+    await navigator.clipboard.writeText(pairDebtText.value);
+    copyPairStatus.textContent='已複製欠款明細。';
+  }catch{
+    pairDebtText.focus();
+    pairDebtText.select();
+    copyPairStatus.textContent='已選取欠款文字，可手動複製。';
+  }
+};
+
+function pairDebtPlainText(debts){
+  return [['JPY','日幣','日'],['TWD','台幣','台']].map(([currency,label,unit])=>{
+    const lines=debts.filter(debt=>debt[currency]>0n).map(({from,to,[currency]:amount})=>
+      from+'給'+to+' '+decimalMoney(amount,true)+unit
+    );
+    return [label,...(lines.length?lines:['無待還款項'])].join('\n');
+  }).join('\n\n');
+}
+
 function renderExpenses(){
   renderDailyExpenses(expenseGrid.hidden?[]:expenseRows);
   const {all,people}=expenseTotals(expenseRows);
@@ -2543,6 +2574,9 @@ function renderExpenses(){
     }
   }
   if(!debtList.childElementCount)debtList.append(el('li','目前沒有待還款項。'));
+  pairDebtText.value=pairDebtPlainText(debts);
+  copyPairDebts.disabled=debts.length===0;
+  copyPairStatus.textContent='';
   tripSettlementDebts=debts;
   renderTripSettlements();
   renderRepayments();
