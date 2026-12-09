@@ -2436,16 +2436,33 @@ function expensePlainText(rows){
     for(const expense of entries){
       const {payments,shares}=expenseLines(expense);
       const unit=expense.currency==='JPY'?'日':'台';
-      const money=amount=>decimalMoney(amount)+unit;
+      const money=amount=>decimalMoney(amount,true)+unit;
       const paid=expenseSum(payments);
       const divided=expenseSum(shares);
       const equal=shares.length>1&&divided===paid&&shares.every(([,amount])=>amount===shares[0][1]);
+      const single=shares.length===1&&divided===paid;
       const who=payments.map(([name,amount])=>name+'付'+(payments.length>1?' '+money(amount):'')).join('、');
-      lines.push(who+' '+expense.item+' '+money(paid)+(equal?'/'+shares.length:''));
-      if(shares.length)lines.push('  分攤 '+shares.map(([name,amount])=>name+' '+money(amount)).join('、'));
-      if(paid>divided&&shares.length)lines.push('  未分攤 '+money(paid-divided));
+      const line=who+' '+expense.item+' '+money(paid);
+      if(equal){
+        lines.push(line+'/'+shares.length+(shares.length===expenseRoster.length?'':'（'+shares.map(([name])=>name).join('、')+'）'));
+        continue;
+      }
+      if(single){
+        lines.push(line+(shares[0][0]===payments[0]?.[0]&&payments.length===1?'':'（'+shares[0][0]+'負擔）'));
+        continue;
+      }
       const original=minorMoney(expense.overseas_fee?.amount);
-      if(original!==null)lines.push('  原價 '+money(original)+'＋手續費 '+money(paid-original));
+      const fee=original!==null&&paid>original?'（含手續費'+money(paid-original)+'）':'';
+      lines.push(line+fee+(shares.length?'':'（待分攤）'));
+      const namesByAmount=new Map();
+      for(const [name,amount] of shares){
+        if(!namesByAmount.has(amount))namesByAmount.set(amount,[]);
+        namesByAmount.get(amount).push(name);
+      }
+      if(shares.length)lines.push('  '+[...namesByAmount].map(([amount,names])=>names.join('、')+(names.length>1?'各':' ')+money(amount)).join('，'));
+      if(divided!==paid&&shares.length){
+        lines.push('  '+(divided<paid?'未分攤 '+money(paid-divided):'多分攤 '+money(divided-paid)));
+      }
     }
     blocks.push(lines.join('\n'));
   }
