@@ -1303,9 +1303,8 @@ function renderTripSettlements(){
   const totals=expenseTransfers(transfers.map(({from,to,amount})=>({from,to,TWD:amount,JPY:0n})));
   for(const card of document.querySelectorAll('#expense-people .ledger-person')){
     const personal=totals.get(card.dataset.person);
-    for(const cell of card.querySelectorAll('[data-settlement-total]')){
-      cell.textContent=waiting?'—':repaymentMoney(currency,personal?.[cell.dataset.settlementTotal]?.TWD??0n);
-    }
+    const row=card.querySelector('[data-settlement-total]');
+    if(row)renderNetBalance(row,currency,waiting?null:(personal?.receive.TWD??0n)-(personal?.pay.TWD??0n));
   }
   if(waiting){
     list.append(el('li','取得匯率後顯示。'));
@@ -2340,6 +2339,13 @@ function expenseTransfers(debts){
   return transfers;
 }
 
+function renderNetBalance(row,currency,balance){
+  const [label,amount]=row.children;
+  row.className=balance>0n?'ledger-receive':balance<0n?'ledger-pay':'';
+  label.textContent=balance===null?'結算金額':balance>0n?'最後應收':balance<0n?'最後應付':'已結清';
+  amount.textContent=balance===null?'等待匯率':repaymentMoney(currency,balance<0n?-balance:balance);
+}
+
 function renderExpensePeople(target,paid,costs,transfers){
   const zero={JPY:0n,TWD:0n};
   target.replaceChildren();
@@ -2348,31 +2354,29 @@ function renderExpensePeople(target,paid,costs,transfers){
     card.className='ledger-person';
     card.dataset.person=name;
     card.append(el('h4',name));
-    const rows=[
-      ['自己花費',costs.get(name),''],
-      ['先付',paid.get(name),''],
-      ['應收',transfers.get(name)?.receive,'ledger-receive'],
-      ['應付',transfers.get(name)?.pay,'ledger-pay']
-    ];
+    const personal=transfers.get(name);
     for(const [currency,label] of [['JPY','日幣'],['TWD','台幣'],['','全用台幣還']]){
       const table=el('table','');
       table.setAttribute('aria-label',name+' '+label);
       const caption=el('caption',label);
       const body=el('tbody','');
-      const amounts=currency?rows:[
-        ['應收','receive','ledger-receive'],
-        ['應付','pay','ledger-pay']
-      ];
-      for(const [item,value,style] of amounts){
-        const row=el('tr','');
-        row.className=style;
-        const header=el('th',item);
-        header.scope='row';
-        const amount=el('td',currency?repaymentMoney(currency,(value??zero)[currency]):'—');
-        if(!currency)amount.dataset.settlementTotal=value;
-        row.append(header,amount);
-        body.append(row);
+      if(currency){
+        for(const [item,value] of [['自己花費',costs.get(name)],['先付',paid.get(name)]]){
+          const row=el('tr','');
+          const header=el('th',item);
+          header.scope='row';
+          row.append(header,el('td',repaymentMoney(currency,(value??zero)[currency])));
+          body.append(row);
+        }
       }
+      const netRow=el('tr','');
+      const netLabel=el('th','');
+      netLabel.scope='row';
+      netRow.append(netLabel,el('td',''));
+      if(!currency)netRow.dataset.settlementTotal='';
+      const balance=currency?(personal?.receive[currency]??0n)-(personal?.pay[currency]??0n):null;
+      renderNetBalance(netRow,currency,balance);
+      body.append(netRow);
       table.append(caption,body);
       card.append(table);
     }
