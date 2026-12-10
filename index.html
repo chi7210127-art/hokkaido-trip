@@ -36,7 +36,7 @@
 .ledger-person table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 .ledger-person th,.ledger-person td{padding:6px 8px;text-align:right;border-top:1px solid #e8eff8;overflow-wrap:anywhere}
 .ledger-person th:first-child{text-align:left;width:32%;padding-left:12px}
-.ledger-person thead{color:var(--muted)}
+.ledger-person caption{padding:8px 12px;text-align:left;font-weight:700;background:#f5faff}
 .ledger-person .ledger-receive{color:#116455;background:#f2fbf8}
 .ledger-person .ledger-pay{color:#943f29;background:#fff8f4}
 .ledger-debts{list-style:none;margin:8px 0 0;padding:0}
@@ -2347,47 +2347,35 @@ function renderExpensePeople(target,paid,costs,transfers){
     const card=el('article','');
     card.className='ledger-person';
     card.dataset.person=name;
-    const table=el('table','');
-    table.setAttribute('aria-label',name+'的帳目');
-    const head=el('thead','');
-    const headRow=el('tr','');
-    for(const label of ['項目','日幣','台幣']){
-      const cell=el('th',label);
-      cell.scope='col';
-      headRow.append(cell);
-    }
-    head.append(headRow);
-    const body=el('tbody','');
-    for(const [label,value,style] of [
+    card.append(el('h4',name));
+    const rows=[
       ['自己花費',costs.get(name),''],
       ['先付',paid.get(name),''],
       ['應收',transfers.get(name)?.receive,'ledger-receive'],
       ['應付',transfers.get(name)?.pay,'ledger-pay']
-    ]){
-      const totals=value??zero;
-      const row=el('tr','');
-      row.className=style;
-      const header=el('th',label);
-      header.scope='row';
-      row.append(header,el('td',repaymentMoney('JPY',totals.JPY)),el('td',repaymentMoney('TWD',totals.TWD)));
-      body.append(row);
+    ];
+    for(const [currency,label] of [['JPY','日幣'],['TWD','台幣'],['','全用台幣還']]){
+      const table=el('table','');
+      table.setAttribute('aria-label',name+' '+label);
+      const caption=el('caption',label);
+      const body=el('tbody','');
+      const amounts=currency?rows:[
+        ['應收','receive','ledger-receive'],
+        ['應付','pay','ledger-pay']
+      ];
+      for(const [item,value,style] of amounts){
+        const row=el('tr','');
+        row.className=style;
+        const header=el('th',item);
+        header.scope='row';
+        const amount=el('td',currency?repaymentMoney(currency,(value??zero)[currency]):'—');
+        if(!currency)amount.dataset.settlementTotal=value;
+        row.append(header,amount);
+        body.append(row);
+      }
+      table.append(caption,body);
+      card.append(table);
     }
-    for(const [label,key,style] of [
-      ['應收（台幣）','receive','ledger-receive'],
-      ['應付（台幣）','pay','ledger-pay']
-    ]){
-      const row=el('tr','');
-      row.className=style;
-      const labelCell=el('th',label);
-      labelCell.scope='row';
-      labelCell.colSpan=2;
-      const amount=el('td','—');
-      amount.dataset.settlementTotal=key;
-      row.append(labelCell,amount);
-      body.append(row);
-    }
-    table.append(head,body);
-    card.append(el('h4',name),table);
     target.append(card);
   }
 }
