@@ -259,6 +259,10 @@ nav button:not([aria-pressed="true"]):hover,
 <section class="panel" id="expense-view" aria-labelledby="expense-heading" hidden>
   <div class="heading"><h2 id="expense-heading">記帳</h2><button class="primary" id="expense-add" type="button" hidden>＋ 新增支出</button></div>
   <p id="expense-status" role="status"></p>
+  <section id="expense-pending" class="ledger-section" aria-labelledby="expense-pending-summary" hidden>
+    <h3 id="expense-pending-summary">待分帳</h3>
+    <div id="expense-pending-list" class="trip-feature-list"></div>
+  </section>
     <section class="ledger-section" aria-labelledby="expense-daily-heading">
       <div class="heading"><h3 id="expense-daily-heading">每日支出</h3><button class="soft" id="expense-csv" type="button" disabled>複製支出明細</button></div>
       <p id="expense-csv-status" role="status"></p>
@@ -285,10 +289,6 @@ nav button:not([aria-pressed="true"]):hover,
     </section>
     <section class="ledger-section" aria-labelledby="expense-debt-heading">
       <h3 id="expense-debt-heading">誰欠誰</h3>
-      <details id="expense-pending" class="expense-person-group" hidden>
-        <summary id="expense-pending-summary"></summary>
-        <div id="expense-pending-list" class="trip-feature-list"></div>
-      </details>
       <h4>原幣欠款明細</h4>
       <ul id="expense-debts" class="ledger-debts"></ul>
       <details class="expense-person-group">
@@ -2523,10 +2523,11 @@ function renderExpenses(){
     const {payments,shares}=expenseLines(row);
     return expenseSum(payments)!==expenseSum(shares);
   });
-  pending.hidden=pendingRows.length===0;
-  document.querySelector('#expense-pending-summary').textContent='待分攤 · '+pendingRows.length+' 筆';
+  pending.hidden=expenseGrid.hidden;
+  document.querySelector('#expense-pending-summary').textContent='待分帳 · '+pendingRows.length+' 筆';
   const pendingList=document.querySelector('#expense-pending-list');
   pendingList.replaceChildren();
+  if(!pendingRows.length)pendingList.append(el('p','目前沒有待分帳的支出。'));
   for(const expense of pendingRows){
     const {payments,shares}=expenseLines(expense);
     const difference=expenseSum(payments)-expenseSum(shares);
@@ -2535,7 +2536,7 @@ function renderExpenses(){
     row.append(el('span',expense.item+' · '+expense.expense_date));
     row.append(el('strong',(difference<0n?'多分攤 ':'待分攤 ')+repaymentMoney(expense.currency,difference<0n?-difference:difference)));
     if(member){
-      const edit=el('button','補分攤');
+      const edit=el('button','補分帳');
       edit.type='button';
       edit.className='soft';
       edit.onclick=()=>openExpense(expense);
